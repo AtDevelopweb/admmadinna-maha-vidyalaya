@@ -36,6 +36,30 @@ button:active{transform:scale(.98)}
 .login-submit:hover{transform:translateY(-1px);filter:brightness(1.05)}
 .login-foot{margin-top:16px;font-size:11px;color:#94a3b8}
 
+/* Student / Parents no-PIN box & Read-Only Mode */
+.sp-divider{display:flex;align-items:center;gap:10px;margin:16px 0 12px;color:#94a3b8;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+.sp-divider::before,.sp-divider::after{content:'';flex:1;height:1px;background:#e2e8f0}
+.sp-box{background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:12px 14px;text-align:left}
+.sp-box label{display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px}
+.sp-box-row{display:flex;gap:8px;align-items:center}
+.sp-select{flex:1;padding:10px 12px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-size:13px;font-weight:600;color:#0f172a;outline:none}
+.sp-select:focus{border-color:#2864d7}
+.sp-enter{padding:10px 14px;border-radius:10px;background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;font-size:13px;font-weight:700;border:none;cursor:pointer;white-space:nowrap}
+.sp-enter:hover{filter:brightness(1.06)}
+.sp-hint{margin-top:6px;font-size:11px;color:#64748b}
+body.role-readonly .btn-add,
+body.role-readonly .btn-edit,
+body.role-readonly .btn-del,
+body.role-readonly [onclick*="openForm"],
+body.role-readonly [onclick*="editRecord"],
+body.role-readonly [onclick*="deleteRecord"],
+body.role-readonly [onclick*="saveAttendance"],
+body.role-readonly [onclick*="markAll"],
+body.role-readonly [onclick*="clearAll"],
+body.role-readonly .toolbar button.btn-primary,
+body.role-readonly .toolbar button.btn-gold{display:none!important}
+
+
 /* App Layout */
 .app{display:flex;min-height:100vh}
 .sidebar{width:260px;background:linear-gradient(180deg,var(--navy),var(--navy2));color:#fff;padding:22px 14px;position:fixed;inset:0 auto 0 0;overflow:auto;z-index:5}
@@ -214,6 +238,17 @@ tr:last-child td{border-bottom:0}
       <div class="login-err" id="loginErr"></div>
       <button type="submit" class="login-submit" id="loginBtn">Login to Dashboard</button>
     </form>
+        <div class="sp-divider"><span>OR · හෝ</span></div>
+    <div class="sp-box">
+      <label for="spRoleSelect">Student / Parents (No PIN · View Only)</label>
+      <div class="sp-box-row">
+        <select id="spRoleSelect" class="sp-select">
+          <option value="student">🎓 Student / Parents</option>
+        </select>
+        <button type="button" class="sp-enter" onclick="enterReadOnlyPortal()">View</button>
+      </div>
+     
+    </div>
     <div class="login-foot">Protected offline local database · IndexedDB</div>
   </div>
 </div>
@@ -319,6 +354,7 @@ function getPins(){
   catch { return { ...DEFAULT_PINS }; }
 }
 const ROLE_META = {
+  student: { en: 'Student / Parents (View Only)', si: 'ශිෂ්‍ය / දෙමාපියන් (බැලීමට පමණි)', icon: '🎓', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'], readOnly: true },
   teacher: { en: 'Teacher', si: 'ගුරුවරයා', icon: '👩‍🏫', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'] },
   principal: { en: 'Principal', si: 'විදුහල්පති', icon: '🧑‍💼', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup'] },
   admin: { en: 'Admin (Owner)', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings'] }
@@ -353,9 +389,20 @@ function attemptLogin(e){
     $('loginPin').focus();
   }
 }
+
+function isReadOnly(){ return currentRole === 'student' || (currentRole && ROLE_META[currentRole] && ROLE_META[currentRole].readOnly); }
+function enterReadOnlyPortal(){
+  currentRole = 'student';
+  sessionStorage.setItem('dhamma_role', 'student');
+  $('loginOverlay').classList.add('hidden');
+  applyRoleUI();
+  go('dashboard');
+  toast(t('View Only Mode · Student / Parents','බැලීමට පමණි · ශිෂ්‍ය / දෙමාපියන්'));
+}
 function logout(){
   currentRole = null;
   sessionStorage.removeItem('dhamma_role');
+  document.body.classList.remove('role-readonly');
   $('loginPin').value = '';
   $('loginErr').textContent = '';
   $('loginOverlay').classList.remove('hidden');
@@ -363,6 +410,8 @@ function logout(){
 function applyRoleUI(){
   if(!currentRole) return;
   const meta = ROLE_META[currentRole];
+  document.body.classList.toggle('role-readonly', !!meta.readOnly);
+  if(meta.readOnly && !meta.allowed.includes(currentPage)){ currentPage = 'lookup'; }
   $('rolePill').innerHTML = `<span>${meta.icon}</span><div>${t(meta.en, meta.si)}</div>`;
   document.querySelectorAll('#nav button[data-page]').forEach(btn=>{
     btn.classList.toggle('hidden', !meta.allowed.includes(btn.dataset.page));
@@ -992,7 +1041,7 @@ function clearPhotoInput(){
 }
 
 function closeModal(){$('modalback').classList.remove('show')}
-async function saveRecord(){
+async function saveRecord(){ if(isReadOnly()){ toast(t('View only mode: changes are disabled.','බැලීමට පමණි: වෙනස්කම් කළ නොහැක.')); return; } if(isReadOnly()){ toast(t('View only mode: changes are disabled.','බැලීමට පමණි: වෙනස්කම් කළ නොහැක.')); return; }
   let form=$('recordForm');if(!form.reportValidity())return;
   let obj=Object.fromEntries(new FormData(form).entries());
 
@@ -1029,7 +1078,7 @@ async function saveRecord(){
   if(currentPage==='attendance'){loadAttendanceSheet();renderAttReport();renderAttHistory();}else{loadTable(currentStore);}
   toast(t('Record saved successfully','දත්ත සාර්ථකව සුරැකිණි'));
 }
-async function deleteRecord(store,id){if(!confirm(t('Delete this record? This cannot be undone.','මෙම දත්ත මකා දමන්නද? මෙය නැවත ලබාගත නොහැක.')))return;await del(store,id);if(currentPage==='attendance'){renderAttHistory();}else{loadTable(store);}toast(t('Record deleted','දත්ත මකා දැමුණි'))}
+async function deleteRecord(store,id){ if(isReadOnly()){ toast(t('View only mode: changes are disabled.','බැලීමට පමණි: වෙනස්කම් කළ නොහැක.')); return; } if(isReadOnly()){ toast(t('View only mode: changes are disabled.','බැලීමට පමණි: වෙනස්කම් කළ නොහැක.')); return; }if(!confirm(t('Delete this record? This cannot be undone.','මෙම දත්ත මකා දමන්නද? මෙය නැවත ලබාගත නොහැක.')))return;await del(store,id);if(currentPage==='attendance'){renderAttHistory();}else{loadTable(store);}toast(t('Record deleted','දත්ත මකා දැමුණි'))}
 function toast(msg){let el=document.createElement('div');el.textContent=msg;el.style='position:fixed;bottom:22px;right:22px;background:#142b4a;color:white;padding:12px 18px;border-radius:12px;z-index:200;box-shadow:0 12px 30px #0004;font-weight:600';document.body.appendChild(el);setTimeout(()=>el.remove(),2600)}
 function exportCSV(store){all(store).then(rows=>{if(!rows.length)return toast(t('No data to export','Export කිරීමට දත්ත නැත'));let keys=Object.keys(schemas[store].reduce((a,f)=>(a[f[0]]=1,a),{}));let csv=[keys.join(','),...rows.map(r=>keys.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),store+'-records.csv')})}
 function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
