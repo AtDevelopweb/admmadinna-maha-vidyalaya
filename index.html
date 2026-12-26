@@ -299,15 +299,15 @@ const storeIcons={students:'🎓',teachers:'👩‍🏫',classes:'🏫',subjects
 const labels={
   dashboard:['Dashboard','ප්‍රධාන පුවරුව'],
   lookup:['Student Profile Lookup','සිසු තොරතුරු සෙවුම'],
-  students:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Students','සිසුන්'],
-  teachers:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Teachers','ගුරුවරුන්'],
-  classes:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Classes','පන්ති'],
-  subjects:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Subjects','විෂයයන්'],
-  attendance:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Attendance','පැමිණීම'],
-  exams:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Examinations','විභාග'],
-  results:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Exam Results','විභාග ප්‍රතිඵල'],
-  timetable:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Timetable','කාලසටහන'],
-  notices:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Notices','නිවේදන'],
+  students:['Students','සිසුන්'],
+  teachers:['Teachers','ගුරුවරුන්'],
+  classes:['Classes','පන්ති'],
+  subjects:['Subjects','විෂයයන්'],
+  attendance:['Attendance','පැමිණීම'],
+  exams:['Examinations','විභාග'],
+  results:['Exam Results','විභාග ප්‍රතිඵල'],
+  timetable:['Timetable','කාලසටහන'],
+  notices:['Notices','නිවේදන'],
   reports:['Reports','වාර්තා'],
   backup:['Backup & Restore','උපස්ථ සහ ප්‍රතිස්ථාපනය'],
   settings:['Settings','සැකසුම්']
@@ -857,15 +857,15 @@ async function renderAttHistory(){
 }
 
 const schemas={
-students:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['admission','Admission Number','ඇතුළත් අංකය','text',1],['name','Full name','සම්පූර්ණ නම','text',1],['nameSi','Name in Sinhala','සිංහල නම','text'],['gender','Gender','ස්ත්‍රී/පුරුෂ භාවය','select','Male,Female'],['dob','Date of birth','උපන් දිනය','date'],['grade','Grade (1–13)','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class / Section','පන්තිය / අංශය','text'],['admissionDate','Admission date','ඇතුළත් වූ දිනය','date'],['parent','Parent / Guardian','දෙමාපියා / භාරකරු','text'],['phone','Parent phone','දෙමාපියාගේ දුරකථනය','tel'],['address','Address','ලිපිනය','textarea'],['notes','Notes','සටහන්','textarea']],
-teachers:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['staffNo','Staff number','සේවක අංකය','text'],['name','Full name','සම්පූර්ණ නම','text',1],['nameSi','Name in Sinhala','සිංහල නම','text'],['nic','NIC number','ජාතික හැඳුනුම්පත් අංකය','text'],['phone','Phone','දුරකථන අංකය','tel'],['email','Email','විද්‍යුත් තැපෑල','email'],['subjects','Subjects','විෂයයන්','text'],['classes','Classes','පන්ති','text'],['appointment','Appointment date','පත්වීම් දිනය','date'],['address','Address','ලිපිනය','textarea']],
-classes:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['grade','Grade (1–13)','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['section','Section','අංශය','text'],['classTeacher','Class teacher','පන්තිභාර ගුරුවරයා','text'],['academicYear','Academic year','අධ්‍යයන වර්ෂය','number'],['room','Room number','කාමර අංකය','text']],
-subjects:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['code','Subject code','විෂය කේතය','text'],['name','Subject name','විෂය නම','text',1],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['teacher','Subject teacher','විෂය ගුරුවරයා','text']],
-attendance:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['date','Date','දිනය','date',1],['studentAdmission','Student admission no.','සිසු ඇතුළත් අංකය','text',1],['studentName','Student name','සිසුවාගේ නම','text'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class','පන්තිය','text'],['status','Status','තත්ත්වය','select','Present,Absent,Late,Leave'],['remarks','Remarks','සටහන්','text']],
-exams:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['name','Exam name','විභාගයේ නම','text',1],['year','Year','වර්ෂය','number',1],['term','Term','වාරය','select','Term 1,Term 2,Term 3'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['startDate','Start date','ආරම්භක දිනය','date'],['endDate','End date','අවසන් දිනය','date'],['notes','Notes','සටහන්','textarea']],
-results:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['examName','Exam name','විභාගය','text',1],['year','Year','වර්ෂය','number'],['term','Term','වාරය','select','Term 1,Term 2,Term 3'],['admission','Student admission no.','සිසු ඇතුළත් අංකය','text',1],['studentName','Student name','සිසුවාගේ නම','text'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['subject','Subject','විෂය','text',1],['marks','Marks (0–100)','ලකුණු (0–100)','number',1],['gradeResult','Grade / Result','ශ්‍රේණි ප්‍රතිඵලය','text'],['remarks','Remarks','සටහන්','text']],
-timetable:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class / Section','පන්තිය / අංශය','text'],['day','Day','දිනය','select','Monday,Tuesday,Wednesday,Thursday,Friday'],['period','Period','කාලපරිච්ඡේදය','text'],['startTime','Start time','ආරම්භක වේලාව','time'],['endTime','End time','අවසන් වේලාව','time'],['subject','Subject','විෂය','text'],['teacher','Teacher','ගුරුවරයා','text'],['room','Room','කාමරය','text']],
-notices:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['title','Notice title','නිවේදන මාතෘකාව','text',1],['date','Date','දිනය','date',1],['audience','Audience','අදාළ පිරිස','select','All,Students,Teachers,Parents,Grade 1–5,Grade 6–11,Grade 12–13'],['details','Notice details','නිවේදන විස්තර','textarea',1]]
+students:[['admission','Admission Number','ඇතුළත් අංකය','text',1],['name','Full name','සම්පූර්ණ නම','text',1],['nameSi','Name in Sinhala','සිංහල නම','text'],['gender','Gender','ස්ත්‍රී/පුරුෂ භාවය','select','Male,Female'],['dob','Date of birth','උපන් දිනය','date'],['grade','Grade (1–13)','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class / Section','පන්තිය / අංශය','text'],['admissionDate','Admission date','ඇතුළත් වූ දිනය','date'],['parent','Parent / Guardian','දෙමාපියා / භාරකරු','text'],['phone','Parent phone','දෙමාපියාගේ දුරකථනය','tel'],['address','Address','ලිපිනය','textarea'],['notes','Notes','සටහන්','textarea']],
+teachers:[['staffNo','Staff number','සේවක අංකය','text'],['name','Full name','සම්පූර්ණ නම','text',1],['nameSi','Name in Sinhala','සිංහල නම','text'],['nic','NIC number','ජාතික හැඳුනුම්පත් අංකය','text'],['phone','Phone','දුරකථන අංකය','tel'],['email','Email','විද්‍යුත් තැපෑල','email'],['subjects','Subjects','විෂයයන්','text'],['classes','Classes','පන්ති','text'],['appointment','Appointment date','පත්වීම් දිනය','date'],['address','Address','ලිපිනය','textarea']],
+classes:[['grade','Grade (1–13)','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['section','Section','අංශය','text'],['classTeacher','Class teacher','පන්තිභාර ගුරුවරයා','text'],['academicYear','Academic year','අධ්‍යයන වර්ෂය','number'],['room','Room number','කාමර අංකය','text']],
+subjects:[['code','Subject code','විෂය කේතය','text'],['name','Subject name','විෂය නම','text',1],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['teacher','Subject teacher','විෂය ගුරුවරයා','text']],
+attendance:[['date','Date','දිනය','date',1],['studentAdmission','Student admission no.','සිසු ඇතුළත් අංකය','text',1],['studentName','Student name','සිසුවාගේ නම','text'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class','පන්තිය','text'],['status','Status','තත්ත්වය','select','Present,Absent,Late,Leave'],['remarks','Remarks','සටහන්','text']],
+exams:[['name','Exam name','විභාගයේ නම','text',1],['year','Year','වර්ෂය','number',1],['term','Term','වාරය','select','Term 1,Term 2,Term 3'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['startDate','Start date','ආරම්භක දිනය','date'],['endDate','End date','අවසන් දිනය','date'],['notes','Notes','සටහන්','textarea']],
+results:[['examName','Exam name','විභාගය','text',1],['year','Year','වර්ෂය','number'],['term','Term','වාරය','select','Term 1,Term 2,Term 3'],['admission','Student admission no.','සිසු ඇතුළත් අංකය','text',1],['studentName','Student name','සිසුවාගේ නම','text'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['subject','Subject','විෂය','text',1],['marks','Marks (0–100)','ලකුණු (0–100)','number',1],['gradeResult','Grade / Result','ශ්‍රේණි ප්‍රතිඵලය','text'],['remarks','Remarks','සටහන්','text']],
+timetable:[['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class / Section','පන්තිය / අංශය','text'],['day','Day','දිනය','select','Monday,Tuesday,Wednesday,Thursday,Friday'],['period','Period','කාලපරිච්ඡේදය','text'],['startTime','Start time','ආරම්භක වේලාව','time'],['endTime','End time','අවසන් වේලාව','time'],['subject','Subject','විෂය','text'],['teacher','Teacher','ගුරුවරයා','text'],['room','Room','කාමරය','text']],
+notices:[['title','Notice title','නිවේදන මාතෘකාව','text',1],['date','Date','දිනය','date',1],['audience','Audience','අදාළ පිරිස','select','All,Students,Teachers,Parents,Grade 1–5,Grade 6–11,Grade 12–13'],['details','Notice details','නිවේදන විස්තර','textarea',1]]
 };
 
 function dataPage(c,store){
