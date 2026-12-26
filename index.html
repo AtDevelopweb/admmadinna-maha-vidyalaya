@@ -238,7 +238,7 @@ tr:last-child td{border-bottom:0}
       <div class="login-err" id="loginErr"></div>
       <button type="submit" class="login-submit" id="loginBtn">Login to Dashboard</button>
     </form>
-        
+        <div class="sp-divider"><span>OR · හෝ</span></div>
     <div class="sp-box">
       <label for="spRoleSelect">Student / Parents (No PIN · View Only)</label>
       <div class="sp-box-row">
@@ -357,7 +357,7 @@ const ROLE_META = {
   student: { en: 'Student / Parents (View Only)', si: 'ශිෂ්‍ය / දෙමාපියන් (බැලීමට පමණි)', icon: '🎓', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'], readOnly: true },
   teacher: { en: 'Teacher', si: 'ගුරුවරයා', icon: '👩‍🏫', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'] },
   principal: { en: 'Principal', si: 'විදුහල්පති', icon: '🧑‍💼', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup'] },
-  admin: { en: 'Admin', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings'] }
+  admin: { en: 'Admin (Owner)', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings'] }
 };
 
 let selectedLoginRole = 'teacher';
@@ -1161,4 +1161,367 @@ function init(){
   }).catch(()=>{document.querySelector('main').innerHTML='<p>Unable to open local database. Please use a modern browser with IndexedDB enabled.</p>'});
 }
 init();
-</script></body></html>
+</script><!-- Firebase Realtime Database + LocalStorage + IndexedDB Hybrid Sync (v15) -->
+<script>
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  window.FIREBASE_CONFIG = {
+    apiKey: "AIzaSyDNmxD5D8lnAXqCIN6BTaPEStg3AlQDEHM",
+    authDomain: "school-erp-32797.firebaseapp.com",
+    databaseURL: "https://school-erp-32797-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "school-erp-32797",
+    storageBucket: "school-erp-32797.firebasestorage.app",
+    messagingSenderId: "548701214709",
+    appId: "1:548701214709:web:9c73cea15adf60511eb2bc",
+    measurementId: "G-KJ8EBSBREM"
+  };
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getDatabase, ref, set, onValue, update, remove } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+const STORAGE_PREFIX = "dhammadinna_sms_";
+const DEFAULT_DB_PATH = "schools/dhammadinna_mv";
+
+class HybridSchoolSyncV15 {
+  constructor() {
+    this.db = null;
+    this.path = localStorage.getItem(STORAGE_PREFIX + "firebase_path") || DEFAULT_DB_PATH;
+    this.syncing = false;
+    this.applyingRemote = false;
+    this.isOnline = false;
+    this.pendingQueue = new Map();
+    this.flushTimer = null;
+    this.reloadTimer = null;
+    this.init();
+  }
+
+  init() {
+    const cfg = window.FIREBASE_CONFIG;
+    if (!cfg || !cfg.apiKey || !cfg.databaseURL) {
+      this.setStatus("offline", "Disconnected");
+      return;
+    }
+    try {
+      const app = initializeApp(cfg, "dhammadinna_v15");
+      this.db = getDatabase(app);
+      this.setStatus("connecting", "Connecting...");
+      this.hookIndexedDB();
+      this.bindRealtime();
+    } catch (err) {
+      console.error("Firebase init failed:", err);
+      this.setStatus("error", "Disconnected");
+    }
+  }
+
+  ensureBanner() {
+    let banner = document.getElementById("fb-top-banner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "fb-top-banner";
+      banner.style.cssText = [
+        "position:sticky",
+        "top:0",
+        "z-index:9999",
+        "display:flex",
+        "align-items:center",
+        "justify-content:center",
+        "gap:10px",
+        "padding:6px 14px",
+        "font-size:13px",
+        "font-weight:700",
+        "background:#15803d",
+        "color:#ffffff",
+        "box-shadow:0 2px 6px rgba(0,0,0,0.14)"
+      ].join(";");
+      document.body.prepend(banner);
+    }
+    return banner;
+  }
+
+  setStatus(state, label) {
+    window.__fbSyncStatus = { state, label, updatedAt: new Date().toISOString() };
+    const statusEl = document.querySelector(".status");
+    const dot = document.querySelector(".status .dot");
+    if (statusEl) {
+      const textNode = Array.from(statusEl.childNodes).find(n => n.nodeType === 3);
+      if (textNode) textNode.textContent = " " + label;
+    }
+    if (dot) {
+      dot.style.background =
+        state === "synced" ? "#19a66e" :
+        state === "connecting" ? "#d97706" : "#c63f50";
+    }
+    const banner = this.ensureBanner();
+    if (state === "synced") {
+      banner.style.background = "#15803d";
+      banner.textContent = "● Connect • Firebase Cloud Sync Active";
+    } else if (state === "connecting") {
+      banner.style.background = "#b45309";
+      banner.textContent = "◐ Connecting to Firebase...";
+    } else {
+      banner.style.background = "#b91c1c";
+      banner.textContent = "○ Disconnected (Local Save Only)";
+    }
+  }
+
+  sanitizeKey(k) {
+    return String(k).replace(/[.#$/\[\]]/g, "_");
+  }
+
+  queueSync(bucket, key, value, deleted = false) {
+    if (!this.db || this.applyingRemote) return;
+    const safeBucket = this.sanitizeKey(bucket);
+    const safeKey = this.sanitizeKey(key);
+    const fullKey = `${safeBucket}/${safeKey}`;
+    let parsed = value;
+    if (!deleted && typeof value === "string") {
+      try { parsed = JSON.parse(value); } catch (_) { parsed = value; }
+    }
+    this.pendingQueue.set(fullKey, {
+      path: `${this.path}/${safeBucket}/${safeKey}`,
+      deleted,
+      payload: deleted ? null : { value: parsed, updatedAt: Date.now() }
+    });
+    clearTimeout(this.flushTimer);
+    this.flushTimer = setTimeout(() => this.flushQueue(), 120);
+  }
+
+  async flushQueue() {
+    if (!this.db || this.syncing || this.pendingQueue.size === 0) return;
+    const batch = Array.from(this.pendingQueue.values());
+    this.pendingQueue.clear();
+    this.syncing = true;
+    try {
+      for (const item of batch) {
+        if (item.deleted) {
+          await remove(ref(this.db, item.path));
+        } else {
+          await set(ref(this.db, item.path), item.payload);
+        }
+      }
+      if (this.isOnline) this.setStatus("synced", "Connect");
+    } catch (err) {
+      console.error("Firebase batch sync error:", err);
+      this.setStatus("error", "Disconnected");
+    } finally {
+      this.syncing = false;
+      if (this.pendingQueue.size > 0) {
+        this.flushTimer = setTimeout(() => this.flushQueue(), 200);
+      }
+    }
+  }
+
+  openSchoolDB() {
+    return new Promise((resolve, reject) => {
+      const dbName = window.DB_NAME || "dhammadinna_school_db";
+      const req = indexedDB.open(dbName);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async writeRecordToIDB(storeName, recordKey, value) {
+    try {
+      const db = await this.openSchoolDB();
+      if (!db.objectStoreNames.contains(storeName)) return false;
+      const tx = db.transaction(storeName, "readwrite");
+      const store = tx.objectStore(storeName);
+      const keyPath = store.keyPath;
+      if (keyPath && typeof value === "object" && value !== null) {
+        if (value[keyPath] === undefined && recordKey !== undefined) {
+          value[keyPath] = recordKey;
+        }
+        store.put(value);
+      } else {
+        store.put(value, recordKey);
+      }
+      await new Promise((res, rej) => {
+        tx.oncomplete = res;
+        tx.onerror = () => rej(tx.error);
+      });
+      return true;
+    } catch (err) {
+      console.warn("IDB restore skipped for", storeName, err);
+      return false;
+    }
+  }
+
+  async deleteRecordFromIDB(storeName, recordKey) {
+    try {
+      const db = await this.openSchoolDB();
+      if (!db.objectStoreNames.contains(storeName)) return;
+      const tx = db.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).delete(recordKey);
+    } catch (_) {}
+  }
+
+  scheduleUIRefresh() {
+    clearTimeout(this.reloadTimer);
+    this.reloadTimer = setTimeout(() => {
+      if (typeof window.render === "function") {
+        try { window.render(); return; } catch (_) {}
+      }
+      if (typeof window.loadDashboard === "function") {
+        try { window.loadDashboard(); return; } catch (_) {}
+      }
+      if (typeof window.refreshAll === "function") {
+        try { window.refreshAll(); return; } catch (_) {}
+      }
+    }, 250);
+  }
+
+  hookIndexedDB() {
+    const origPut = IDBObjectStore.prototype.put;
+    const origAdd = IDBObjectStore.prototype.add;
+    const origDel = IDBObjectStore.prototype.delete;
+    const syncRef = this;
+
+    function wrapWrite(origFn, opName) {
+      return function(value, key) {
+        const req = origFn.apply(this, arguments);
+        const storeName = this.name || "store";
+        const keyPath = this.keyPath;
+        req.addEventListener("success", () => {
+          if (syncRef.syncing || syncRef.applyingRemote || !syncRef.db) return;
+          const recordKey =
+            key !== undefined ? key :
+            (keyPath && value && typeof value === "object" ? value[keyPath] : null) ||
+            (value && typeof value === "object" && (value.id || value.key || value.admissionNo)) ||
+            `${opName}_${Date.now()}`;
+          try {
+            const safeVal = JSON.parse(JSON.stringify(value));
+            syncRef.queueSync(`idb_${storeName}`, String(recordKey), safeVal, false);
+          } catch (_) {}
+        });
+        return req;
+      };
+    }
+
+    IDBObjectStore.prototype.put = wrapWrite(origPut, "put");
+    IDBObjectStore.prototype.add = wrapWrite(origAdd, "add");
+    IDBObjectStore.prototype.delete = function(key) {
+      const req = origDel.apply(this, arguments);
+      const storeName = this.name || "store";
+      req.addEventListener("success", () => {
+        if (syncRef.syncing || syncRef.applyingRemote || !syncRef.db) return;
+        syncRef.queueSync(`idb_${storeName}`, String(key), null, true);
+      });
+      return req;
+    };
+  }
+
+  async pushAllLocalToFirebase() {
+    if (!this.db) throw new Error("Firebase DB not initialized.");
+    const keys = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k === STORAGE_PREFIX + "firebase_path") continue;
+      const safeKey = this.sanitizeKey(k);
+      const raw = localStorage.getItem(k);
+      let parsed = raw;
+      try { parsed = JSON.parse(raw); } catch (_) { parsed = raw; }
+      keys[safeKey] = { value: parsed, updatedAt: Date.now() };
+    }
+    await update(ref(this.db, this.path), { keys, pushedAt: Date.now() });
+
+    try {
+      const db = await this.openSchoolDB();
+      const storeNames = Array.from(db.objectStoreNames);
+      for (const storeName of storeNames) {
+        const tx = db.transaction(storeName, "readonly");
+        const store = tx.objectStore(storeName);
+        const allReq = store.getAll();
+        const keysReq = store.getAllKeys();
+        await new Promise((res, rej) => {
+          tx.oncomplete = res;
+          tx.onerror = () => rej(tx.error);
+        });
+        const values = allReq.result || [];
+        const storeKeys = keysReq.result || [];
+        for (let i = 0; i < values.length; i++) {
+          const recKey = storeKeys[i] !== undefined ? storeKeys[i] : (values[i] && values[i].id) || i;
+          this.queueSync(`idb_${storeName}`, String(recKey), values[i], false);
+        }
+      }
+      await this.flushQueue();
+    } catch (_) {}
+
+    this.setStatus("synced", "Connect");
+  }
+
+  bindRealtime() {
+    // 1. Pull localStorage keys
+    onValue(ref(this.db, `${this.path}/keys`), (snap) => {
+      if (this.syncing) return;
+      const data = snap.val();
+      if (!data) return;
+      let changed = false;
+      this.applyingRemote = true;
+      try {
+        for (const [safeKey, entry] of Object.entries(data)) {
+          if (!entry || entry.value === undefined) continue;
+          const nextVal = typeof entry.value === "string" ? entry.value : JSON.stringify(entry.value);
+          if (localStorage.getItem(safeKey) !== nextVal) {
+            localStorage.setItem(safeKey, nextVal);
+            changed = true;
+          }
+        }
+      } finally {
+        this.applyingRemote = false;
+      }
+      if (changed) this.scheduleUIRefresh();
+    });
+
+    // 2. Pull ALL IndexedDB buckets (idb_*) from Firebase to any device (PC <-> Phone)
+    onValue(ref(this.db, this.path), async (snap) => {
+      if (this.syncing) return;
+      const root = snap.val();
+      if (!root) return;
+      let changed = false;
+      this.applyingRemote = true;
+      try {
+        for (const [bucket, records] of Object.entries(root)) {
+          if (!bucket.startsWith("idb_") || !records || typeof records !== "object") continue;
+          const storeName = bucket.slice(4);
+          for (const [recKey, entry] of Object.entries(records)) {
+            if (!entry || entry.value === undefined) continue;
+            const wrote = await this.writeRecordToIDB(storeName, recKey, entry.value);
+            if (wrote) changed = true;
+          }
+        }
+      } finally {
+        this.applyingRemote = false;
+      }
+      if (changed) this.scheduleUIRefresh();
+    });
+
+    // 3. Connection status
+    onValue(ref(this.db, ".info/connected"), (snap) => {
+      this.isOnline = snap.val() === true;
+      if (this.isOnline) {
+        this.setStatus("synced", "Connect");
+        this.flushQueue();
+      } else {
+        this.setStatus("connecting", "Connecting...");
+      }
+    });
+  }
+}
+
+window.HybridSchoolSync = new HybridSchoolSyncV15();
+
+const origSetItem = localStorage.setItem.bind(localStorage);
+localStorage.setItem = function(key, value) {
+  origSetItem(key, value);
+  if (
+    key !== STORAGE_PREFIX + "firebase_path" &&
+    window.HybridSchoolSync &&
+    window.HybridSchoolSync.db &&
+    !window.HybridSchoolSync.syncing &&
+    !window.HybridSchoolSync.applyingRemote
+  ) {
+    window.HybridSchoolSync.queueSync("keys", key, value, false);
+  }
+};
+</script>
+</body></html>
