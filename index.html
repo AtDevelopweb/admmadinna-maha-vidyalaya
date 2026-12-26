@@ -247,7 +247,7 @@ tr:last-child td{border-bottom:0}
         </select>
         <button type="button" class="sp-enter" onclick="enterReadOnlyPortal()">View</button>
       </div>
-     
+      <div class="sp-hint">PIN අවශ්‍ය නැත · සිසුන්ගේ තොරතුරු බැලීමට පමණි (Add / Edit නැත)</div>
     </div>
     <div class="login-foot">Protected offline local database · IndexedDB</div>
   </div>
@@ -357,7 +357,7 @@ const ROLE_META = {
   student: { en: 'Student / Parents (View Only)', si: 'ශිෂ්‍ය / දෙමාපියන් (බැලීමට පමණි)', icon: '🎓', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'], readOnly: true },
   teacher: { en: 'Teacher', si: 'ගුරුවරයා', icon: '👩‍🏫', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'] },
   principal: { en: 'Principal', si: 'විදුහල්පති', icon: '🧑‍💼', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup'] },
-  admin: { en: 'Admin', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings'] }
+  admin: { en: 'Admin (Owner)', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings'] }
 };
 
 let selectedLoginRole = 'teacher';
@@ -538,9 +538,9 @@ async function renderLookupTable(q){
   ) : students;
   $('lookupTableArea').innerHTML = filtered.length
     ? table(
-        [t('Index / Adm. No.','Index / ඇතුළත් අංකය'),t('Name','නම'),t('Grade','ශ්‍රේණිය'),t('Class','පන්තිය'),t('Parent Phone','දෙමාපිය දුරකථනය'),t('Details','විස්තර')],
+        [t('Photo','ඡායාරූපය'),t('Index / Adm. No.','Index / ඇතුළත් අංකය'),t('Name','නම'),t('Grade','ශ්‍රේණිය'),t('Class','පන්තිය'),t('Parent Phone','දෙමාපිය දුරකථනය'),t('Details','විස්තර')],
         filtered.map(s=>[
-          `<b>${esc(s.admission||'—')}</b>`,
+          s.photo?`<img src="${esc(s.photo)}" class="thumb-img" alt="photo">`:`<div class="thumb-placeholder">📷</div>`,`<b>${esc(s.admission||'—')}</b>`,
           `${esc(s.name||'—')}${s.nameSi?`<br><small class="muted">${esc(s.nameSi)}</small>`:''}`,
           `<span class="tag">${t('Grade','ශ්‍රේණිය')} ${esc(s.grade||'—')}</span>`,
           esc(s.className||'—'),
@@ -906,8 +906,8 @@ async function renderAttHistory(){
 }
 
 const schemas={
-students:[['admission','Admission Number','ඇතුළත් අංකය','text',1],['name','Full name','සම්පූර්ණ නම','text',1],['nameSi','Name in Sinhala','සිංහල නම','text'],['gender','Gender','ස්ත්‍රී/පුරුෂ භාවය','select','Male,Female'],['dob','Date of birth','උපන් දිනය','date'],['grade','Grade (1–13)','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class / Section','පන්තිය / අංශය','text'],['admissionDate','Admission date','ඇතුළත් වූ දිනය','date'],['parent','Parent / Guardian','දෙමාපියා / භාරකරු','text'],['phone','Parent phone','දෙමාපියාගේ දුරකථනය','tel'],['address','Address','ලිපිනය','textarea'],['notes','Notes','සටහන්','textarea']],
-teachers:[['staffNo','Staff number','සේවක අංකය','text'],['name','Full name','සම්පූර්ණ නම','text',1],['nameSi','Name in Sinhala','සිංහල නම','text'],['nic','NIC number','ජාතික හැඳුනුම්පත් අංකය','text'],['phone','Phone','දුරකථන අංකය','tel'],['email','Email','විද්‍යුත් තැපෑල','email'],['subjects','Subjects','විෂයයන්','text'],['classes','Classes','පන්ති','text'],['appointment','Appointment date','පත්වීම් දිනය','date'],['address','Address','ලිපිනය','textarea']],
+students:[['photo','Photo','ඡායාරූපය','photo'],['admission','Admission Number','ඇතුළත් අංකය','text',1],['name','Full name','සම්පූර්ණ නම','text',1],['nameSi','Name in Sinhala','සිංහල නම','text'],['gender','Gender','ස්ත්‍රී/පුරුෂ භාවය','select','Male,Female'],['dob','Date of birth','උපන් දිනය','date'],['grade','Grade (1–13)','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class / Section','පන්තිය / අංශය','text'],['admissionDate','Admission date','ඇතුළත් වූ දිනය','date'],['parent','Parent / Guardian','දෙමාපියා / භාරකරු','text'],['phone','Parent phone','දෙමාපියාගේ දුරකථනය','tel'],['address','Address','ලිපිනය','textarea'],['notes','Notes','සටහන්','textarea']],
+teachers:[['photo','Photo','ඡායාරූපය','photo'],['staffNo','Staff number','සේවක අංකය','text'],['name','Full name','සම්පූර්ණ නම','text',1],['nameSi','Name in Sinhala','සිංහල නම','text'],['nic','NIC number','ජාතික හැඳුනුම්පත් අංකය','text'],['phone','Phone','දුරකථන අංකය','tel'],['email','Email','විද්‍යුත් තැපෑල','email'],['subjects','Subjects','විෂයයන්','text'],['classes','Classes','පන්ති','text'],['appointment','Appointment date','පත්වීම් දිනය','date'],['address','Address','ලිපිනය','textarea']],
 classes:[['grade','Grade (1–13)','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['section','Section','අංශය','text'],['classTeacher','Class teacher','පන්තිභාර ගුරුවරයා','text'],['academicYear','Academic year','අධ්‍යයන වර්ෂය','number'],['room','Room number','කාමර අංකය','text']],
 subjects:[['code','Subject code','විෂය කේතය','text'],['name','Subject name','විෂය නම','text',1],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['teacher','Subject teacher','විෂය ගුරුවරයා','text']],
 attendance:[['date','Date','දිනය','date',1],['studentAdmission','Student admission no.','සිසු ඇතුළත් අංකය','text',1],['studentName','Student name','සිසුවාගේ නම','text'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class','පන්තිය','text'],['status','Status','තත්ත්වය','select','Present,Absent,Late,Leave'],['remarks','Remarks','සටහන්','text']],
@@ -971,6 +971,16 @@ async function openForm(store,id=null){
             <small class="muted">${t('Optional · JPG/PNG (auto-resized for IndexedDB)','අත්‍යවශ්‍ය නොවේ · ඕනෑම ඡායාරූපයක්')}</small>
             <button type="button" class="btn-danger" style="padding:4px 9px;font-size:11px" onclick="clearPhotoInput()">✕ ${t('Remove','ඉවත් කරන්න')}</button>
           </div>
+        </div>
+      </div>`;
+    } else if(type==='photo'){
+      control = `<div class="photo-uploader" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <img id="photoPreview" src="${esc(value||'')}" alt="photo" style="width:68px;height:68px;object-fit:cover;border-radius:12px;border:1px solid var(--line);${value?'':'display:none'}">
+        <div id="photoPlaceholder" style="width:68px;height:68px;border-radius:12px;border:1px dashed var(--line);display:${value?'none':'flex'};align-items:center;justify-content:center;font-size:24px;background:var(--bg)">📷</div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <input type="file" accept="image/*" onchange="handlePhotoUpload(this)" style="font-size:12px">
+          <input type="hidden" name="photo" id="photoData" value="${esc(value||'')}">
+          <small class="muted">${t('JPG/PNG/WebP auto-resized for fast saving','JPG/PNG/WebP ස්වයංක්‍රීයව resize වේ')}</small>
         </div>
       </div>`;
     } else if(type==='textarea'){
@@ -1041,6 +1051,33 @@ function clearPhotoInput(){
 }
 
 function closeModal(){$('modalback').classList.remove('show')}
+function handlePhotoUpload(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const img = new Image();
+    img.onload = function(){
+      const maxDim = 480;
+      let w = img.width, h = img.height;
+      if(w > h && w > maxDim){ h = Math.round(h * maxDim / w); w = maxDim; }
+      else if(h >= w && h > maxDim){ w = Math.round(w * maxDim / h); h = maxDim; }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      const hidden = $('photoData');
+      const prev = $('photoPreview');
+      const ph = $('photoPlaceholder');
+      if(hidden) hidden.value = dataUrl;
+      if(prev){ prev.src = dataUrl; prev.style.display = 'block'; }
+      if(ph){ ph.style.display = 'none'; }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
 async function saveRecord(){ if(isReadOnly()){ toast(t('View only mode: changes are disabled.','බැලීමට පමණි: වෙනස්කම් කළ නොහැක.')); return; } if(isReadOnly()){ toast(t('View only mode: changes are disabled.','බැලීමට පමණි: වෙනස්කම් කළ නොහැක.')); return; }
   let form=$('recordForm');if(!form.reportValidity())return;
   let obj=Object.fromEntries(new FormData(form).entries());
