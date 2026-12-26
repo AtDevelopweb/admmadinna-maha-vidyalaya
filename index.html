@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>අ/ධම්මදින්න ම.ව්. | School Management System</title>
+<style>
+:root{
+  --navy:#142b4a;--navy2:#0e2038;--blue:#2864d7;--blue-soft:#eaf2ff;
+  --bg:#f4f7fb;--ink:#17243a;--muted:#6b7a90;--line:#e2e8f0;--white:#fff;
+  --green:#16845b;--green-soft:#e6f7ef;--amber:#d97706;--amber-soft:#fef3c7;
+  --red:#c63f50;--red-soft:#fff0f1;--purple:#7c3aed;--purple-soft:#f3e8ff;
+  --shadow:0 10px 30px rgba(20,43,74,.08);--shadow-lg:0 24px 70px rgba(13,28,50,.22);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 Inter,"Noto Sans Sinhala",system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;font-weight:650;transition:.18s ease}
+button:active{transform:scale(.98)}
+
+/* Login Screen */
+.login-overlay{position:fixed;inset:0;background:linear-gradient(135deg,#0d1f3a 0%,#142b4a 45%,#1d4b9c 100%);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-overlay.hidden{display:none}
+.login-card{background:#fff;border-radius:24px;width:min(430px,100%);padding:34px 30px;box-shadow:0 28px 80px rgba(0,0,0,.35);text-align:center;animation:popIn .3s ease}
+@keyframes popIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.login-crest{width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,#2864d7,#142b4a);color:#fff;display:grid;place-items:center;font-size:30px;font-weight:900;margin:0 auto 14px;box-shadow:0 12px 24px #2864d740}
+.login-card h1{margin:0;font-size:20px;color:var(--navy)}
+.login-card p{margin:4px 0 22px;color:var(--muted);font-size:13px}
+.role-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+.role-btn{background:#f4f7fb;border:2px solid var(--line);border-radius:14px;padding:12px 8px;color:#42516a;font-size:12px;font-weight:650;display:flex;flex-direction:column;align-items:center;gap:6px}
+.role-btn span{font-size:22px}
+.role-btn.active{border-color:var(--blue);background:#eaf2ff;color:var(--blue);box-shadow:0 6px 16px #2864d720}
+.pin-input{width:100%;padding:14px;font-size:22px;letter-spacing:8px;text-align:center;border:2px solid #dce4ee;border-radius:12px;outline:none;margin-bottom:10px;font-weight:700;color:var(--navy)}
+.pin-input:focus{border-color:var(--blue);box-shadow:0 0 0 4px #2864d71c}
+.login-err{color:var(--red);font-size:12px;min-height:18px;margin-bottom:10px;font-weight:600}
+.login-submit{width:100%;padding:13px;font-size:15px;background:linear-gradient(135deg,#2864d7,#1e4fb3);color:#fff;border-radius:12px;box-shadow:0 10px 20px #2864d735}
+.login-submit:hover{transform:translateY(-1px);filter:brightness(1.05)}
+.login-foot{margin-top:16px;font-size:11px;color:#94a3b8}
+
+/* App Layout */
+.app{display:flex;min-height:100vh}
+.sidebar{width:260px;background:linear-gradient(180deg,var(--navy),var(--navy2));color:#fff;padding:22px 14px;position:fixed;inset:0 auto 0 0;overflow:auto;z-index:5}
+.brand{display:flex;gap:11px;align-items:center;padding:3px 9px 18px;border-bottom:1px solid #ffffff20;margin-bottom:12px}
+.crest{width:43px;height:43px;border-radius:13px;background:#fff;color:var(--blue);display:grid;place-items:center;font-size:21px;font-weight:900;box-shadow:0 6px 14px rgba(0,0,0,.18)}
+.brand strong{display:block;font-size:14px;line-height:1.35}
+.brand small{color:#b9c8dc;font-size:11px}
+.role-pill{display:flex;align-items:center;gap:8px;background:#ffffff14;border:1px solid #ffffff22;padding:9px 12px;border-radius:11px;margin:0 4px 12px;font-size:12px;font-weight:650;color:#eaf2ff}
+.role-pill span{font-size:16px}
+.navlabel{font-size:10px;letter-spacing:1.4px;color:#8fa5c1;padding:12px 12px 6px}
+.nav button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;color:#cbd7e7;padding:10px 12px;margin:2px 0;font-weight:550;border-radius:10px}
+.nav button.active,.nav button:hover{background:#ffffff1c;color:white}
+.nav button.active{box-shadow:inset 3px 0 0 #60a5fa}
+.nav .ico{width:19px;text-align:center;font-size:16px}
+.main{margin-left:260px;width:calc(100% - 260px);padding:24px 30px 54px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:24px}
+.crumb{color:var(--muted);font-size:12px}
+.topbar h1{font-size:24px;margin:3px 0 0;color:var(--navy)}
+.actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.btn-primary{background:linear-gradient(135deg,#2864d7,#1e4fb3);color:#fff;box-shadow:0 6px 14px #2864d728}
+.btn-primary:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.btn-soft{background:#eaf1ff;color:var(--blue)}
+.btn-soft:hover{background:#dbe8ff}
+.btn-green{background:linear-gradient(135deg,#16845b,#129e6c);color:#fff;box-shadow:0 6px 14px #16845b28}
+.btn-plain{background:#eef1f5;color:#42516a}
+.btn-plain:hover{background:#e2e7ee}
+.btn-danger{background:var(--red-soft);color:var(--red)}
+.btn-danger:hover{background:#ffe0e3}
+.status{display:inline-flex;align-items:center;gap:6px;border-radius:30px;background:var(--green-soft);color:var(--green);padding:6px 11px;font-size:11px;font-weight:700}
+.dot{width:7px;height:7px;border-radius:50%;background:#19a66e}
+
+/* Enhanced Dashboard Cards */
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:22px}
+.card,.panel{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.stat{padding:20px;position:relative;overflow:hidden;border-top:4px solid var(--accent,#2864d7);transition:transform .2s ease,box-shadow .2s ease}
+.stat:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(20,43,74,.14)}
+.stat::after{content:"";position:absolute;right:-24px;bottom:-24px;width:90px;height:90px;border-radius:50%;background:var(--accent-soft,#eaf2ff);opacity:.65;pointer-events:none}
+.stat-top{display:flex;justify-content:space-between;align-items:flex-start;color:var(--muted);font-size:12px;font-weight:650;position:relative;z-index:1}
+.stat-icon{width:44px;height:44px;border-radius:14px;background:var(--accent-grad,linear-gradient(135deg,#2864d7,#5b8ff9));display:grid;place-items:center;color:#fff;font-size:20px;box-shadow:0 8px 18px var(--accent-shadow,#2864d730)}
+.stat strong{display:block;font-size:32px;line-height:1.15;margin:10px 0 4px;color:var(--navy);position:relative;z-index:1}
+.stat small{color:var(--muted);font-size:12px;position:relative;z-index:1;display:block}
+.stat-bar{height:4px;border-radius:4px;background:#eef2f7;margin-top:14px;overflow:hidden;position:relative;z-index:1}
+.stat-bar i{display:block;height:100%;width:68%;border-radius:4px;background:var(--accent-grad,linear-gradient(90deg,#2864d7,#5b8ff9))}
+.c-blue{--accent:#2864d7;--accent-soft:#e8f0ff;--accent-shadow:#2864d733;--accent-grad:linear-gradient(135deg,#2864d7,#4d84f5)}
+.c-green{--accent:#16845b;--accent-soft:#e6f7ef;--accent-shadow:#16845b33;--accent-grad:linear-gradient(135deg,#16845b,#2cb982)}
+.c-amber{--accent:#d97706;--accent-soft:#fef3c7;--accent-shadow:#d9770633;--accent-grad:linear-gradient(135deg,#d97706,#f59e0b)}
+.c-purple{--accent:#7c3aed;--accent-soft:#f3e8ff;--accent-shadow:#7c3aed33;--accent-grad:linear-gradient(135deg,#7c3aed,#a78bfa)}
+
+.panel{padding:22px;margin-bottom:18px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.panel h2{font-size:17px;margin:0;color:var(--navy)}
+.muted{color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+.quick button{background:#f7faff;color:#28466f;text-align:left;padding:16px;border:1px solid var(--line);border-radius:14px}
+.quick button:hover{background:#eaf2ff;border-color:#bfd4ff;transform:translateY(-2px);box-shadow:0 8px 18px #2864d714}
+.quick button span{display:block;font-size:22px;margin-bottom:8px}
+.quick button small{display:block;color:var(--muted);font-weight:400;margin-top:3px}
+
+/* Search Bar & Student Lookup Banner */
+.lookup-banner{background:linear-gradient(135deg,#142b4a 0%,#1f4b99 100%);color:#fff;border-radius:18px;padding:22px 24px;margin-bottom:20px;box-shadow:0 14px 32px rgba(20,43,74,.18)}
+.lookup-banner h2{margin:0 0 4px;font-size:18px;color:#fff}
+.lookup-banner p{margin:0 0 14px;color:#cbd7e7;font-size:13px}
+.lookup-row{display:flex;gap:10px;flex-wrap:wrap}
+.lookup-input-wrap{flex:1;min-width:220px;position:relative}
+.lookup-input-wrap input{width:100%;padding:13px 16px 13px 42px;border:0;border-radius:12px;font-size:14px;outline:none;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.lookup-input-wrap::before{content:"🔍";position:absolute;left:14px;top:11px;font-size:16px}
+.lookup-results{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.lookup-chip{background:#ffffff20;color:#fff;border:1px solid #ffffff35;padding:7px 13px;border-radius:30px;font-size:12px;font-weight:600}
+.lookup-chip:hover{background:#fff;color:var(--navy)}
+
+/* Search & Table */
+.searchrow{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.search{flex:1;min-width:200px;position:relative}
+.search input{width:100%;padding:11px 13px 11px 38px;border:1px solid var(--line);border-radius:11px;background:#f8fafd;outline:none}
+.search input:focus{background:#fff;border-color:#6b96ed;box-shadow:0 0 0 3px #2864d718}
+.search:before{content:"⌕";position:absolute;left:13px;top:5px;font-size:22px;color:#8290a5}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:13px}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th{text-align:left;color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:.5px;background:#f8fafd;padding:12px;border-bottom:1px solid var(--line)}
+td{padding:12px;border-bottom:1px solid #edf1f6;font-size:13px;vertical-align:middle}
+tr:hover td{background:#f9fbff}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:20px;background:#edf3ff;color:#2855a8;font-size:11px;font-weight:650}
+.tag-green{background:var(--green-soft);color:var(--green)}
+.tag-red{background:var(--red-soft);color:var(--red)}
+.tag-amber{background:var(--amber-soft);color:var(--amber)}
+.tag-purple{background:var(--purple-soft);color:var(--purple)}
+.empty{text-align:center;padding:38px 20px;color:var(--muted)}
+
+
+/* Optional Photo Upload & Previews */
+.photo-box{display:flex;align-items:center;gap:14px;background:#f8fafd;border:1.5px dashed #cbd5e1;border-radius:13px;padding:12px 14px}
+.photo-preview{width:62px;height:62px;border-radius:14px;background:#e2e8f0;color:#64748b;display:grid;place-items:center;font-size:24px;overflow:hidden;flex-shrink:0;object-fit:cover;border:1px solid #cbd5e1}
+.photo-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb-img{width:38px;height:38px;border-radius:10px;object-fit:cover;border:1px solid #dbe3ee;display:block;background:#f1f5f9}
+.thumb-placeholder{width:38px;height:38px;border-radius:10px;background:#eef2f7;color:#94a3b8;display:grid;place-items:center;font-size:16px}
+.profile-avatar img{width:100%;height:100%;object-fit:cover;border-radius:18px;display:block}
+
+/* Beautified Modals (Windows) */
+.modalback{position:fixed;inset:0;background:rgba(11,24,44,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);z-index:40;display:none;align-items:center;justify-content:center;padding:18px}
+.modalback.show{display:flex;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:#fff;border-radius:22px;width:min(780px,100%);max-height:92vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-lg);animation:slideUp .24s cubic-bezier(.16,1,.3,1)}
+@keyframes slideUp{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:none}}
+.modalhead{background:linear-gradient(135deg,#142b4a 0%,#2352a6 100%);color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center}
+.modalhead-title{display:flex;align-items:center;gap:12px}
+.modalhead-ico{width:40px;height:40px;border-radius:12px;background:#ffffff20;display:grid;place-items:center;font-size:20px}
+.modalhead h2{margin:0;font-size:18px;color:#fff}
+.modalhead small{color:#cbd7e7;font-size:12px;display:block}
+.x{background:#ffffff20;color:#fff;padding:7px 11px;border-radius:10px;font-size:15px}
+.x:hover{background:#ffffff35}
+.modal-scroll{padding:22px 24px;overflow-y:auto;flex:1}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.field label{display:block;font-size:12px;color:#475569;margin-bottom:6px;font-weight:650}
+.field input,.field select,.field textarea{width:100%;border:1.5px solid #dbe3ee;border-radius:11px;padding:11px 12px;background:#f9fbfe;outline:none;transition:.16s}
+.field input:focus,.field select:focus,.field textarea:focus{background:#fff;border-color:var(--blue);box-shadow:0 0 0 4px #2864d718}
+.field.full{grid-column:1/-1}
+.modalfoot{display:flex;justify-content:flex-end;gap:9px;padding:15px 24px;background:#f8fafd;border-top:1px solid var(--line)}
+
+/* Student Full Profile Modal */
+.profile-hero{display:flex;gap:16px;align-items:center;background:#f4f8ff;border:1px solid #d9e6ff;border-radius:16px;padding:18px;margin-bottom:18px;flex-wrap:wrap}
+.profile-avatar{width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,#2864d7,#142b4a);color:#fff;display:grid;place-items:center;font-size:28px;font-weight:800;flex-shrink:0}
+.profile-meta h3{margin:0;font-size:19px;color:var(--navy)}
+.profile-meta p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.profile-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.p-stat{background:#f8fafd;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.p-stat strong{display:block;font-size:20px;color:var(--navy)}
+.p-stat small{color:var(--muted);font-size:11px;font-weight:600}
+.profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin-bottom:18px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.p-row{font-size:13px;border-bottom:1px dashed #e6ecf5;padding-bottom:6px}
+.p-row b{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.section-sub{font-size:14px;font-weight:700;color:var(--navy);margin:16px 0 10px;display:flex;align-items:center;gap:8px}
+
+/* Teacher Class Attendance Sheet */
+.att-controls{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:12px;align-items:end;background:#f7faff;border:1px solid #dbe7ff;border-radius:15px;padding:16px;margin-bottom:18px}
+.att-summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.att-pill{padding:7px 13px;border-radius:30px;font-size:12px;font-weight:700;background:#f1f5f9;color:#334155}
+.att-toggle-group{display:flex;gap:6px;flex-wrap:wrap}
+.att-btn{padding:6px 11px;border-radius:8px;font-size:12px;font-weight:650;border:1.5px solid #dce4ee;background:#fff;color:#475569}
+.att-btn.active.Present{background:#16845b;border-color:#16845b;color:#fff}
+.att-btn.active.Absent{background:#c63f50;border-color:#c63f50;color:#fff}
+.att-btn.active.Late{background:#d97706;border-color:#d97706;color:#fff}
+.att-btn.active.Excused,.att-btn.active.Leave{background:#2864d7;border-color:#2864d7;color:#fff}
+.att-report-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.att-rep-card{background:#f8fafd;border:1px solid var(--line);border-radius:13px;padding:14px;text-align:center}
+.att-rep-card strong{display:block;font-size:24px;color:var(--navy)}
+.att-rep-card small{color:var(--muted);font-size:11px;font-weight:650}
+.field-err{color:var(--red);font-size:11px;font-weight:650;margin-top:5px;display:block}
+.field-ok{color:var(--green);font-size:11px;font-weight:650;margin-top:5px;display:block}
+@media(max-width:650px){.att-report-grid{grid-template-columns:repeat(2,1fr)}}
+.att-save-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;padding:14px 18px;background:#f0f7ff;border:1px solid #cfe0ff;border-radius:14px;flex-wrap:wrap}
+
+.notice{padding:12px 14px;background:#f1f6ff;border:1px solid #dce8ff;color:#365783;border-radius:11px;font-size:12px;margin-bottom:15px}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap}
+.hidden{display:none!important}
+.mobilemenu{display:none}
+@media(max-width:950px){.sidebar{width:220px}.main{margin-left:220px;width:calc(100% - 220px);padding:20px}.cards{grid-template-columns:repeat(2,1fr)}.att-controls{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.sidebar{transform:translateX(-100%);transition:.2s;width:255px}.sidebar.open{transform:translateX(0)}.main{margin:0;width:100%;padding:16px}.mobilemenu{display:inline-block}.topbar{align-items:flex-start}.topbar h1{font-size:20px}.actions .status{display:none}.grid2{grid-template-columns:1fr}.quick{grid-template-columns:repeat(2,1fr)}.formgrid,.profile-grid,.att-controls{grid-template-columns:1fr}.profile-stats{grid-template-columns:repeat(2,1fr)}.field.full{grid-column:auto}.cards{gap:10px}.stat{padding:14px}.stat strong{font-size:25px}}
+</style></head>
+<body>
+
+<!-- Login Screen -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-card">
+    <div class="login-crest">ධ</div>
+    <h1>අ/ධම්මදින්න ම.ව්.</h1>
+    <p id="loginSub">School Management System · Select your role</p>
+    <div class="role-grid">
+      <button type="button" class="role-btn active" data-role="teacher" onclick="selectRole('teacher')"><span>👩‍🏫</span>Teacher</button>
+      <button type="button" class="role-btn" data-role="principal" onclick="selectRole('principal')"><span>🧑‍💼</span>Principal</button>
+      <button type="button" class="role-btn" data-role="admin" onclick="selectRole('admin')"><span>🛡️</span>Admin</button>
+    </div>
+    <form onsubmit="attemptLogin(event)">
+      <input type="password" inputmode="numeric" maxlength="6" class="pin-input" id="loginPin" placeholder="••••" autocomplete="off" required>
+      <div class="login-err" id="loginErr"></div>
+      <button type="submit" class="login-submit" id="loginBtn">Login to Dashboard</button>
+    </form>
+    <div class="login-foot">Protected offline local database · IndexedDB</div>
+  </div>
+</div>
+
+<div class="app">
+<aside class="sidebar" id="sidebar">
+ <div class="brand"><div class="crest">ධ</div><div><strong>අ/ධම්මදින්න ම.ව්.</strong><small>Galkulama · School ERP</small></div></div>
+ <div class="role-pill" id="rolePill"><span>🛡️</span><div id="roleName">Admin</div></div>
+ <div class="navlabel" data-en="MAIN MENU" data-si="ප්‍රධාන මෙනුව">MAIN MENU</div>
+ <nav class="nav" id="nav">
+  <button class="active" data-page="dashboard"><span class="ico">▦</span><span data-en="Dashboard" data-si="ප්‍රධාන පුවරුව">Dashboard</span></button>
+  <button data-page="lookup"><span class="ico">🔎</span><span data-en="Student Profile" data-si="සිසු තොරතුරු සෙවුම">Student Profile</span></button>
+  <button data-page="students"><span class="ico">🎓</span><span data-en="Students" data-si="සිසුන්">Students</span></button>
+  <button data-page="teachers"><span class="ico">👩‍🏫</span><span data-en="Teachers" data-si="ගුරුවරුන්">Teachers</span></button>
+  <button data-page="classes"><span class="ico">🏫</span><span data-en="Classes" data-si="පන්ති">Classes</span></button>
+  <button data-page="subjects"><span class="ico">📚</span><span data-en="Subjects" data-si="විෂයයන්">Subjects</span></button>
+  <div class="navlabel" data-en="ACADEMIC" data-si="අධ්‍යයන කටයුතු">ACADEMIC</div>
+  <button data-page="attendance"><span class="ico">☑</span><span data-en="Attendance" data-si="පැමිණීම">Attendance</span></button>
+  <button data-page="exams"><span class="ico">📝</span><span data-en="Examinations" data-si="විභාග">Examinations</span></button>
+  <button data-page="results"><span class="ico">📊</span><span data-en="Exam Results" data-si="විභාග ප්‍රතිඵල">Exam Results</span></button>
+  <button data-page="timetable"><span class="ico">🗓</span><span data-en="Timetable" data-si="කාලසටහන">Timetable</span></button>
+  <div class="navlabel" data-en="SCHOOL OFFICE" data-si="පාසල් කාර්යාලය">SCHOOL OFFICE</div>
+  <button data-page="notices"><span class="ico">📢</span><span data-en="Notices" data-si="නිවේදන">Notices</span></button>
+  <button data-page="reports"><span class="ico">📄</span><span data-en="Reports" data-si="වාර්තා">Reports</span></button>
+  <button data-page="backup"><span class="ico">💾</span><span data-en="Backup & Restore" data-si="උපස්ථ සහ ප්‍රතිස්ථාපනය">Backup & Restore</span></button>
+  <button data-page="settings"><span class="ico">⚙</span><span data-en="Settings" data-si="සැකසුම්">Settings</span></button>
+ </nav>
+</aside>
+<main class="main">
+ <header class="topbar">
+  <div style="display:flex;gap:10px;align-items:center"><button class="btn-plain mobilemenu" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button><div><div class="crumb">අ/ධම්මදින්න ම.ව්. / <span id="crumb">Dashboard</span></div><h1 id="pageTitle">Dashboard</h1></div></div>
+  <div class="actions">
+    <span class="status"><i class="dot"></i><span data-en="Offline-ready" data-si="Offline සූදානම්">Offline-ready</span></span>
+    <button class="btn-soft" id="langBtn" onclick="toggleLang()">සිංහල</button>
+    <button class="btn-danger" onclick="logout()" data-en="Logout" data-si="ඉවත් වන්න">Logout</button>
+  </div>
+ </header>
+ <section id="content"></section>
+</main></div>
+
+<!-- Record Add/Edit Modal -->
+<div class="modalback" id="modalback">
+  <div class="modal">
+    <div class="modalhead">
+      <div class="modalhead-title">
+        <div class="modalhead-ico" id="modalIco">📝</div>
+        <div><h2 id="modalTitle">Add</h2><small id="modalSub">Fill in the details below and save</small></div>
+      </div>
+      <button class="x" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-scroll" id="modalBody"></div>
+    <div class="modalfoot">
+      <button class="btn-plain" onclick="closeModal()" data-en="Cancel" data-si="අවලංගු කරන්න">Cancel</button>
+      <button class="btn-primary" id="saveBtn" data-en="Save record" data-si="සුරකින්න">Save record</button>
+    </div>
+  </div>
+</div>
+
+<!-- Full Student Profile Modal -->
+<div class="modalback" id="profileBack">
+  <div class="modal" style="width:min(860px,100%)">
+    <div class="modalhead">
+      <div class="modalhead-title">
+        <div class="modalhead-ico">🎓</div>
+        <div><h2 id="profileModalTitle">Student Profile</h2><small>Complete personal, attendance & exam information</small></div>
+      </div>
+      <button class="x" onclick="closeProfile()">✕</button>
+    </div>
+    <div class="modal-scroll" id="profileBody"></div>
+    <div class="modalfoot">
+      <button class="btn-soft" onclick="window.print()" data-en="Print" data-si="මුද්‍රණය කරන්න">🖨 Print</button>
+      <button class="btn-primary" onclick="closeProfile()" data-en="Close" data-si="වසන්න">Close</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="restoreFile" accept=".json,application/json" class="hidden">
+
+<script>
+const DB_NAME='dhammdinna_school_db', DB_VERSION=1;
+const stores=['students','teachers','classes','subjects','attendance','exams','results','timetable','notices'];
+const storeIcons={students:'🎓',teachers:'👩‍🏫',classes:'🏫',subjects:'📚',attendance:'☑',exams:'📝',results:'📊',timetable:'🗓',notices:'📢'};
+const labels={
+  dashboard:['Dashboard','ප්‍රධාන පුවරුව'],
+  lookup:['Student Profile Lookup','සිසු තොරතුරු සෙවුම'],
+  students:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Students','සිසුන්'],
+  teachers:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Teachers','ගුරුවරුන්'],
+  classes:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Classes','පන්ති'],
+  subjects:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Subjects','විෂයයන්'],
+  attendance:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Attendance','පැමිණීම'],
+  exams:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Examinations','විභාග'],
+  results:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Exam Results','විභාග ප්‍රතිඵල'],
+  timetable:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Timetable','කාලසටහන'],
+  notices:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],'Notices','නිවේදන'],
+  reports:['Reports','වාර්තා'],
+  backup:['Backup & Restore','උපස්ථ සහ ප්‍රතිස්ථාපනය'],
+  settings:['Settings','සැකසුම්']
+};
+
+const DEFAULT_PINS = { teacher: '5544', principal: '2026', admin: '5287' };
+function getPins(){
+  try { return Object.assign({}, DEFAULT_PINS, JSON.parse(localStorage.getItem('dhamma_pins') || '{}')); }
+  catch { return { ...DEFAULT_PINS }; }
+}
+const ROLE_META = {
+  teacher: { en: 'Teacher', si: 'ගුරුවරයා', icon: '👩‍🏫', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'] },
+  principal: { en: 'Principal', si: 'විදුහල්පති', icon: '🧑‍💼', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup'] },
+  admin: { en: 'Admin (Owner)', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings'] }
+};
+
+let selectedLoginRole = 'teacher';
+let currentRole = sessionStorage.getItem('dhamma_role') || null;
+let db, lang=localStorage.getItem('dhamma_lang')||'en', currentPage='dashboard', editing=null, currentStore=null;
+const $=id=>document.getElementById(id);
+
+function selectRole(role){
+  selectedLoginRole = role;
+  document.querySelectorAll('.role-btn').forEach(b=>b.classList.toggle('active', b.dataset.role===role));
+  $('loginErr').textContent = '';
+  $('loginPin').value = '';
+  $('loginPin').focus();
+}
+function attemptLogin(e){
+  e.preventDefault();
+  const pin = $('loginPin').value.trim();
+  const pins = getPins();
+  if(pin === pins[selectedLoginRole]){
+    currentRole = selectedLoginRole;
+    sessionStorage.setItem('dhamma_role', currentRole);
+    $('loginOverlay').classList.add('hidden');
+    applyRoleUI();
+    go('dashboard');
+    toast(t('Welcome, '+ROLE_META[currentRole].en,'සාදරයෙන් පිළිගනිමු, '+ROLE_META[currentRole].si));
+  } else {
+    $('loginErr').textContent = t('Incorrect PIN. Please try again.','වැරදි PIN අංකයකි. නැවත උත්සාහ කරන්න.');
+    $('loginPin').value = '';
+    $('loginPin').focus();
+  }
+}
+function logout(){
+  currentRole = null;
+  sessionStorage.removeItem('dhamma_role');
+  $('loginPin').value = '';
+  $('loginErr').textContent = '';
+  $('loginOverlay').classList.remove('hidden');
+}
+function applyRoleUI(){
+  if(!currentRole) return;
+  const meta = ROLE_META[currentRole];
+  $('rolePill').innerHTML = `<span>${meta.icon}</span><div>${t(meta.en, meta.si)}</div>`;
+  document.querySelectorAll('#nav button[data-page]').forEach(btn=>{
+    btn.classList.toggle('hidden', !meta.allowed.includes(btn.dataset.page));
+  });
+}
+
+function openDB(){return new Promise((resolve,reject)=>{let r=indexedDB.open(DB_NAME,DB_VERSION);r.onupgradeneeded=()=>{let d=r.result;stores.forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id',autoIncrement:true})})};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function tx(store,mode='readonly'){return db.transaction(store,mode).objectStore(store)}
+function all(store){return new Promise((res,rej)=>{let r=tx(store).getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function put(store,obj){return new Promise((res,rej)=>{let r=tx(store,'readwrite').put(obj);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function del(store,id){return new Promise((res,rej)=>{let r=tx(store,'readwrite').delete(Number(id));r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function t(en,si){return lang==='si'?si:en}
+function applyLang(){document.documentElement.lang=lang==='si'?'si':'en';document.querySelectorAll('[data-en]').forEach(el=>{el.textContent=el.dataset[lang==='si'?'si':'en']||el.dataset.en});$('langBtn').textContent=lang==='si'?'English':'සිංහල';applyRoleUI();}
+function toggleLang(){lang=lang==='en'?'si':'en';localStorage.setItem('dhamma_lang',lang);applyLang();render()}
+function titleFor(page){return (labels[page]||[page,page])[lang==='si'?1:0]}
+function go(page){
+  if(currentRole && !ROLE_META[currentRole].allowed.includes(page)) return toast(t('Access restricted for your role','ඔබගේ ගිණුමට මෙම කොටසට අවසර නැත'));
+  currentPage=page;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('sidebar').classList.remove('open');render()
+}
+$('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)go(b.dataset.page)});
+
+function render(){
+  let title=titleFor(currentPage);
+  $('pageTitle').textContent=title;$('crumb').textContent=title;
+  let c=$('content');
+  if(currentPage==='dashboard')return dashboard(c);
+  if(currentPage==='lookup')return lookupPage(c);
+  if(currentPage==='attendance')return attendancePage(c);
+  if(currentPage==='reports')return reports(c);
+  if(currentPage==='backup')return backup(c);
+  if(currentPage==='settings')return settings(c);
+  return dataPage(c,currentPage);
+}
+
+function stat(name,num,ico,sub,colorClass,pct=65){
+  return `<div class="card stat ${colorClass}">
+    <div class="stat-top"><span>${name}</span><span class="stat-icon">${ico}</span></div>
+    <strong>${num}</strong>
+    <small>${sub}</small>
+    <div class="stat-bar"><i style="width:${Math.min(100,Math.max(12,pct))}%"></i></div>
+  </div>`;
+}
+
+function dashboard(c){Promise.all(stores.map(all)).then(data=>{
+  let counts=Object.fromEntries(stores.map((s,i)=>[s,data[i].length]));
+  const canTeachers = currentRole && ROLE_META[currentRole].allowed.includes('teachers');
+  const canBackup = currentRole && ROLE_META[currentRole].allowed.includes('backup');
+  c.innerHTML=`
+  <div class="lookup-banner">
+    <h2>🔎 ${t('Quick Student Lookup','ඉක්මන් සිසු තොරතුරු සෙවුම')}</h2>
+    <p>${t('Enter student name or index / admission number to view full profile, attendance & exam results.','සිසුවාගේ නම හෝ ඇතුළත්/Index අංකය ඇතුළත් කර සියලුම තොරතුරු බලන්න.')}</p>
+    <div class="lookup-row">
+      <div class="lookup-input-wrap"><input id="dashLookup" placeholder="${t('Type student name or Index No. (e.g. 1024 or Kamal)...','නම හෝ Index අංකය ටයිප් කරන්න...')}" oninput="quickLookup(this.value,'dashLookupRes')"></div>
+      <button class="btn-soft" onclick="go('lookup')">${t('Full Search','සම්පූර්ණ සෙවුම')}</button>
+    </div>
+    <div class="lookup-results" id="dashLookupRes"></div>
+  </div>
+
+  <div class="cards">
+   ${stat(t('Total Students','මුළු සිසුන්'),counts.students,'🎓',t('Registered student records','ලියාපදිංචි සිසුන්'),'c-blue',counts.students*5)}
+   ${stat(t('Teachers','ගුරුවරුන්'),counts.teachers,'👩‍🏫',t('Active staff records','ක්‍රියාකාරී ගුරු තොරතුරු'),'c-green',counts.teachers*10)}
+   ${stat(t('Classes','පන්ති'),counts.classes,'🏫',t('Grade 1–13 classes','1–13 ශ්‍රේණි පන්ති'),'c-amber',counts.classes*8)}
+   ${stat(t('Examinations','විභාග'),counts.exams,'📝',t('Term exam schedules','වාර විභාග සැලසුම්'),'c-purple',counts.exams*15)}
+  </div>
+  <div class="grid2"><div class="panel"><div class="panel-head"><h2>${t('Quick actions','ඉක්මන් ක්‍රියාමාර්ග')}</h2><span class="muted">${t('Manage your school','පාසල කළමනාකරණය')}</span></div><div class="quick">
+  <button onclick="go('students')"><span>🎓</span>${t('Add Student','සිසුවෙකු එක් කරන්න')}<small>${t('Admission and profile','ඇතුළත් කිරීම සහ පැතිකඩ')}</small></button>
+  ${canTeachers?`<button onclick="go('teachers')"><span>👩‍🏫</span>${t('Add Teacher','ගුරුවරයෙකු එක් කරන්න')}<small>${t('Staff information','කාර්ය මණ්ඩල තොරතුරු')}</small></button>`:`<button onclick="go('notices')"><span>📢</span>${t('Notices','නිවේදන')}<small>${t('School announcements','පාසල් නිවේදන')}</small></button>`}
+  <button onclick="go('attendance')"><span>☑</span>${t('Mark Attendance','පැමිණීම ලකුණු කරන්න')}<small>${t('Class tick sheet','පන්ති පැමිණීම් පත්‍රිකාව')}</small></button>
+  <button onclick="go('exams')"><span>📝</span>${t('Create Exam','විභාගයක් සාදන්න')}<small>${t('Term examinations','වාර විභාග')}</small></button>
+  <button onclick="go('results')"><span>📊</span>${t('Enter Results','ප්‍රතිඵල ඇතුළත් කරන්න')}<small>${t('Marks and grades','ලකුණු සහ ශ්‍රේණි')}</small></button>
+  <button onclick="go('timetable')"><span>🗓</span>${t('Timetable','කාලසටහන')}<small>${t('Class schedules','පන්ති කාලසටහන්')}</small></button>
+  </div></div><div class="panel"><div class="panel-head"><h2>${t('System status','පද්ධති තත්ත්වය')}</h2><span class="status"><i class="dot"></i>${t('Ready','සූදානම්')}</span></div>
+  <div class="notice">${t('Your data is saved in this browser using IndexedDB. The application works without internet.','ඔබගේ දත්ත මෙම Browser එකේ IndexedDB භාවිතයෙන් සුරැකේ. Internet නොමැතිවද ක්‍රියා කරයි.')}</div>
+  <p><b>${t('Logged in as','පිවිස සිටින්නේ')}</b><br><span class="tag">${currentRole ? t(ROLE_META[currentRole].en, ROLE_META[currentRole].si) : '—'}</span></p>
+  <p><b>${t('Last opened','අවසන් වරට විවෘත කළේ')}</b><br><span class="muted">${new Date().toLocaleString()}</span></p>
+  ${canBackup?`<button class="btn-soft" onclick="go('backup')">${t('Create a backup now','දැන් Backup එකක් සාදන්න')}</button>`:''}</div></div>
+  <div class="panel"><div class="panel-head"><h2>${t('Recently added students','අලුතින් එක් කළ සිසුන්')}</h2><button class="btn-soft" onclick="go('students')">${t('View all','සියල්ල බලන්න')}</button></div><div id="recent"></div></div>`;
+  all('students').then(rows=>{
+    let recent=rows.slice(-5).reverse();
+    $('recent').innerHTML=recent.length?table(['Admission No.','Student name','Grade','Class','Profile'],recent.map(x=>[esc(x.admission||'—'),esc(x.name||'—'),esc(x.grade||'—'),esc(x.className||'—'),`<button class="btn-soft" onclick="openStudentProfile(${x.id})">${t('View all info','සියලු තොරතුරු')}</button>`])):`<div class="empty">${t('No student records yet. Add your first student.','තවම සිසුන් නැත. පළමු සිසුවා එක් කරන්න.')}</div>`;
+  });
+})}
+
+/* ========= STUDENT FULL PROFILE LOOKUP ========= */
+async function quickLookup(q, targetId){
+  const box = $(targetId);
+  const query = q.trim().toLowerCase();
+  if(!query){ box.innerHTML=''; return; }
+  const students = await all('students');
+  const matches = students.filter(s =>
+    String(s.admission||'').toLowerCase().includes(query) ||
+    String(s.name||'').toLowerCase().includes(query) ||
+    String(s.nameSi||'').toLowerCase().includes(query)
+  ).slice(0,8);
+  box.innerHTML = matches.length
+    ? matches.map(s=>`<button class="lookup-chip" onclick="openStudentProfile(${s.id})">🎓 ${esc(s.admission||'')} · ${esc(s.name||s.nameSi)} (G${esc(s.grade||'-')})</button>`).join('')
+    : `<span style="color:#dbeafe;font-size:12px">${t('No matching student found.','ගැළපෙන සිසුවෙකු හමු නොවීය.')}</span>`;
+}
+
+async function lookupPage(c){
+  c.innerHTML = `
+  <div class="panel">
+    <div class="panel-head">
+      <div><h2>🔎 ${t('Student Profile Lookup','සිසු තොරතුරු සෙවුම')}</h2><div class="muted">${t('Search by student name or admission/index number to view all details, attendance & exam marks.','සිසුවාගේ නම හෝ ඇතුළත්/Index අංකය ගසා සියලුම තොරතුරු, පැමිණීම සහ විභාග ලකුණු එකවර බලන්න.')}</div></div>
+    </div>
+    <div class="searchrow">
+      <div class="search"><input id="fullLookupInput" placeholder="${t('Enter Student Name or Admission / Index No...','සිසුවාගේ නම හෝ Index අංකය ඇතුළත් කරන්න...')}" oninput="renderLookupTable(this.value)"></div>
+    </div>
+    <div id="lookupTableArea"></div>
+  </div>`;
+  renderLookupTable('');
+}
+
+async function renderLookupTable(q){
+  const query = (q||'').trim().toLowerCase();
+  const students = await all('students');
+  const filtered = query ? students.filter(s =>
+    String(s.admission||'').toLowerCase().includes(query) ||
+    String(s.name||'').toLowerCase().includes(query) ||
+    String(s.nameSi||'').toLowerCase().includes(query) ||
+    String(s.className||'').toLowerCase().includes(query) ||
+    String(s.grade||'').toLowerCase().includes(query)
+  ) : students;
+  $('lookupTableArea').innerHTML = filtered.length
+    ? table(
+        [t('Index / Adm. No.','Index / ඇතුළත් අංකය'),t('Name','නම'),t('Grade','ශ්‍රේණිය'),t('Class','පන්තිය'),t('Parent Phone','දෙමාපිය දුරකථනය'),t('Details','විස්තර')],
+        filtered.map(s=>[
+          `<b>${esc(s.admission||'—')}</b>`,
+          `${esc(s.name||'—')}${s.nameSi?`<br><small class="muted">${esc(s.nameSi)}</small>`:''}`,
+          `<span class="tag">${t('Grade','ශ්‍රේණිය')} ${esc(s.grade||'—')}</span>`,
+          esc(s.className||'—'),
+          esc(s.phone||'—'),
+          `<button class="btn-primary" onclick="openStudentProfile(${s.id})">${t('View Full Profile','සියලු තොරතුරු බලන්න')}</button>`
+        ])
+      )
+    : `<div class="empty">${t('No matching student found.','සිසුන් හමු නොවීය.')}</div>`;
+}
+
+async function openStudentProfile(id){
+  const [students, attendance, results] = await Promise.all([all('students'), all('attendance'), all('results')]);
+  const s = students.find(x => x.id === Number(id));
+  if(!s) return;
+  const adm = String(s.admission||'').trim().toLowerCase();
+  const att = attendance.filter(a => String(a.studentAdmission||'').trim().toLowerCase() === adm || (a.studentName && a.studentName.toLowerCase() === String(s.name||'').toLowerCase()));
+  const res = results.filter(r => String(r.admission||'').trim().toLowerCase() === adm || (r.studentName && r.studentName.toLowerCase() === String(s.name||'').toLowerCase()));
+  const presentCount = att.filter(a=>a.status==='Present').length;
+  const absentCount = att.filter(a=>a.status==='Absent').length;
+  const avgMarks = res.length ? Math.round(res.reduce((sum,r)=>sum+Number(r.marks||0),0)/res.length) : 0;
+  const initials = (s.name||s.nameSi||'S').trim().charAt(0).toUpperCase();
+
+  $('profileModalTitle').textContent = `${s.name || s.nameSi || 'Student'} (${s.admission || '—'})`;
+  $('profileBody').innerHTML = `
+    <div class="profile-hero">
+      <div class="profile-avatar">${s.photo?`<img src="${esc(s.photo)}" alt="photo">`:esc(initials)}</div>
+      <div class="profile-meta">
+        <h3>${esc(s.name||'—')} ${s.nameSi?`(${esc(s.nameSi)})`:''}</h3>
+        <p>${t('Index / Admission No','Index / ඇතුළත් අංකය')}: <b>${esc(s.admission||'—')}</b> · ${t('Grade','ශ්‍රේණිය')} ${esc(s.grade||'—')} ${esc(s.className||'')}</p>
+      </div>
+    </div>
+
+    <div class="profile-stats">
+      <div class="p-stat"><strong>${att.length}</strong><small>${t('Attendance Days','පැමිණීම් දින')}</small></div>
+      <div class="p-stat"><strong style="color:var(--green)">${presentCount}</strong><small>${t('Present','පැමිණි')}</small></div>
+      <div class="p-stat"><strong style="color:var(--red)">${absentCount}</strong><small>${t('Absent','නොපැමිණි')}</small></div>
+      <div class="p-stat"><strong style="color:var(--blue)">${avgMarks}%</strong><small>${t('Avg. Marks','සාමාන්‍ය ලකුණු')}</small></div>
+    </div>
+
+    <div class="section-sub">👤 ${t('Personal Information','පුද්ගලික තොරතුරු')}</div>
+    <div class="profile-grid">
+      <div class="p-row"><b>${t('Gender','ස්ත්‍රී/පුරුෂ')}</b>${esc(s.gender||'—')}</div>
+      <div class="p-row"><b>${t('Date of Birth','උපන් දිනය')}</b>${esc(s.dob||'—')}</div>
+      <div class="p-row"><b>${t('Admission Date','ඇතුළත් වූ දිනය')}</b>${esc(s.admissionDate||'—')}</div>
+      <div class="p-row"><b>${t('Parent / Guardian','දෙමාපියා / භාරකරු')}</b>${esc(s.parent||'—')}</div>
+      <div class="p-row"><b>${t('Parent Phone','දුරකථන අංකය')}</b>${esc(s.phone||'—')}</div>
+      <div class="p-row"><b>${t('Address','ලිපිනය')}</b>${esc(s.address||'—')}</div>
+      <div class="p-row" style="grid-column:1/-1"><b>${t('Notes','සටහන්')}</b>${esc(s.notes||'—')}</div>
+    </div>
+
+    <div class="section-sub">📊 ${t('Exam Results','විභාග ප්‍රතිඵල')} (${res.length})</div>
+    ${res.length ? table([t('Exam','විභාගය'),t('Term','වාරය'),t('Subject','විෂය'),t('Marks','ලකුණු'),t('Grade','ශ්‍රේණිය')],
+      res.map(r=>[esc(r.examName||'—'),esc(r.term||'—'),esc(r.subject||'—'),`<b>${esc(r.marks??'—')}</b>`,`<span class="tag">${esc(r.gradeResult||'—')}</span>`]))
+      : `<div class="muted" style="font-size:13px;padding:8px 0">${t('No exam results recorded yet.','තවම විභාග ප්‍රතිඵල ඇතුළත් කර නැත.')}</div>`}
+
+    <div class="section-sub">☑ ${t('Recent Attendance','මෑත කාලීන පැමිණීම්')} (${att.length})</div>
+    ${att.length ? table([t('Date','දිනය'),t('Status','තත්ත්වය'),t('Remarks','සටහන්')],
+      att.slice(-10).reverse().map(a=>[esc(a.date||'—'),`<span class="tag ${a.status==='Present'?'tag-green':a.status==='Absent'?'tag-red':'tag-amber'}">${esc(a.status||'—')}</span>`,esc(a.remarks||'—')]))
+      : `<div class="muted" style="font-size:13px;padding:8px 0">${t('No attendance records yet.','තවම පැමිණීම් සටහන් නැත.')}</div>`}
+  `;
+  $('profileBack').classList.add('show');
+}
+function closeProfile(){ $('profileBack').classList.remove('show'); }
+
+/* ========= TEACHER CLASS ATTENDANCE SHEET (UPGRADED) ========= */
+let attDraft = [];
+let attSaveTimer = null;
+
+function normStatus(st){
+  return st === 'Excused' ? 'Leave' : (st || 'Present');
+}
+
+function getUniqueClasses(classesStore, studentsStore){
+  const fromClasses = classesStore.map(cl => String(cl.section || '').trim()).filter(Boolean);
+  const fromStudents = studentsStore.map(s => String(s.className || '').trim()).filter(Boolean);
+  return [...new Set([...fromClasses, ...fromStudents])].sort();
+}
+
+async function attendancePage(c){
+  const today = new Date().toISOString().slice(0,10);
+  const thisMonth = today.slice(0,7);
+  const [students, classesStore] = await Promise.all([all('students'), all('classes')]);
+  const classes = getUniqueClasses(classesStore, students);
+
+  c.innerHTML = `
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>☑ ${t('Class Attendance Sheet','පන්ති පැමිණීම් ලේඛනය')}</h2>
+        <div class="muted">${t('Auto-saves directly to IndexedDB. Select date, grade & registered class, then tick Present / Absent / Late / Leave.','සියලු දත්ත IndexedDB තුළ Auto Save වේ. දිනය, ශ්‍රේණිය සහ ලියාපදිංචි පන්තිය තෝරා ටික් කරන්න.')}</div>
+      </div>
+      <div class="toolbar">
+        <button class="btn-soft" onclick="openForm('attendance')">＋ ${t('Single Record','තනි සටහනක්')}</button>
+        <button class="btn-plain" onclick="exportCSV('attendance')">⇩ CSV</button>
+      </div>
+    </div>
+
+    <div class="att-controls">
+      <div class="field"><label>${t('Date','දිනය')}</label><input type="date" id="attDate" value="${today}" onchange="loadAttendanceSheet()"></div>
+      <div class="field"><label>${t('Grade (1–13)','ශ්‍රේණිය')}</label>
+        <select id="attGrade" onchange="loadAttendanceSheet()">
+          <option value="">${t('All Grades','සියලුම ශ්‍රේණි')}</option>
+          ${Array.from({length:13},(_,i)=>`<option value="${i+1}">${t('Grade','ශ්‍රේණිය')} ${i+1}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>${t('Class / Section (Registered)','පන්තිය / අංශය (ලියාපදිංචි)')}</label>
+        <select id="attClass" onchange="loadAttendanceSheet()">
+          <option value="">${t('All Classes','සියලුම පන්ති')}</option>
+          ${classes.map(cl=>`<option value="${esc(cl)}">${esc(cl)}</option>`).join('')}
+        </select>
+      </div>
+      <button class="btn-primary" onclick="loadAttendanceSheet()">${t('Load Students','සිසුන් පෙන්වන්න')}</button>
+    </div>
+
+    <div id="attSheetArea"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>📊 ${t('Daily & Monthly Attendance Reports','දෛනික සහ මාසික පැමිණීම් වාර්තා')}</h2>
+        <div class="muted">${t('Summary by Present, Absent, Late and Leave status.','Present / Absent / Late / Leave තත්ත්වයන් අනුව සාරාංශ වාර්තාව.')}</div>
+      </div>
+      <div class="toolbar">
+        <select id="repType" onchange="renderAttReport()" style="padding:8px 10px;border:1px solid #dbe3ee;border-radius:9px;background:#fff">
+          <option value="daily">${t('Daily Report','දෛනික වාර්තාව')}</option>
+          <option value="monthly">${t('Monthly Report','මාසික වාර්තාව')}</option>
+        </select>
+        <input type="date" id="repDate" value="${today}" onchange="renderAttReport()" style="padding:8px 10px;border:1px solid #dbe3ee;border-radius:9px">
+        <input type="month" id="repMonth" value="${thisMonth}" onchange="renderAttReport()" class="hidden" style="padding:8px 10px;border:1px solid #dbe3ee;border-radius:9px">
+        <button class="btn-soft" onclick="exportAttReportCSV()">⇩ ${t('Export Report CSV','වාර්තාව CSV')}</button>
+      </div>
+    </div>
+    <div id="attReportArea"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>${t('Saved Attendance History','සුරැකි පැමිණීම් ඉතිහාසය')}</h2>
+      <div class="search" style="max-width:260px"><input id="attHistoryFilter" placeholder="${t('Search date or student...','දිනය හෝ නම සොයන්න...')}" oninput="renderAttHistory()"></div>
+    </div>
+    <div id="attHistoryArea"></div>
+  </div>`;
+
+  loadAttendanceSheet();
+  renderAttReport();
+  renderAttHistory();
+}
+
+async function loadAttendanceSheet(){
+  const date = $('attDate')?.value;
+  const grade = $('attGrade')?.value;
+  const cls = ($('attClass')?.value || '').trim().toLowerCase();
+  const [students, existing] = await Promise.all([all('students'), all('attendance')]);
+
+  const list = students.filter(s=>{
+    const matchG = !grade || String(s.grade) === String(grade);
+    const matchC = !cls || String(s.className||'').trim().toLowerCase() === cls;
+    return matchG && matchC;
+  });
+
+  if(!list.length){
+    $('attSheetArea').innerHTML = `<div class="empty">${t('No students found for the selected Grade / Class. Add students first or change filters.','තෝරාගත් ශ්‍රේණිය/පන්තිය සඳහා සිසුන් හමු නොවීය.')}</div>`;
+    return;
+  }
+
+  attDraft = list.map(s=>{
+    const adm = String(s.admission||'').trim();
+    const prev = existing.find(a=>a.date===date && String(a.studentAdmission||'').trim().toLowerCase()===adm.toLowerCase());
+    return {
+      existingId: prev ? prev.id : null,
+      studentAdmission: adm,
+      studentName: s.name || s.nameSi || '',
+      grade: s.grade || grade || '',
+      className: s.className || $('attClass').value || '',
+      status: prev ? normStatus(prev.status) : 'Present',
+      remarks: prev ? (prev.remarks||'') : ''
+    };
+  });
+  renderAttSheet();
+}
+
+async function autoSaveAttRow(idx){
+  const date = $('attDate')?.value;
+  const r = attDraft[idx];
+  if(!date || !r || !r.studentAdmission) return;
+  const existing = await all('attendance');
+  const dup = existing.find(a=>a.date===date && String(a.studentAdmission||'').trim().toLowerCase()===r.studentAdmission.toLowerCase());
+  const obj = {
+    date,
+    studentAdmission: r.studentAdmission,
+    studentName: r.studentName,
+    grade: r.grade ? Number(r.grade) : '',
+    className: r.className,
+    status: r.status,
+    remarks: r.remarks,
+    updatedAt: new Date().toISOString()
+  };
+  if(dup) obj.id = Number(dup.id);
+  else if(r.existingId) obj.id = Number(r.existingId);
+  const savedId = await put('attendance', obj);
+  r.existingId = savedId;
+  renderAttReport();
+  renderAttHistory();
+}
+
+async function setAttStatus(idx, status){
+  attDraft[idx].status = status;
+  renderAttSheet();
+  await autoSaveAttRow(idx);
+  toast(t('Auto-saved to IndexedDB','IndexedDB තුළ ස්වයංක්‍රීයව සුරැකිණි'));
+}
+async function markAllAtt(status){
+  attDraft.forEach(r => r.status = status);
+  renderAttSheet();
+  await saveAttendanceSheet(true);
+}
+async function setAttRemark(idx, val){
+  attDraft[idx].remarks = val;
+  await autoSaveAttRow(idx);
+}
+
+function renderAttSheet(){
+  const p = attDraft.filter(r=>r.status==='Present').length;
+  const a = attDraft.filter(r=>r.status==='Absent').length;
+  const l = attDraft.filter(r=>r.status==='Late').length;
+  const lv = attDraft.filter(r=>r.status==='Leave').length;
+  $('attSheetArea').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <div class="att-summary" style="margin:0">
+        <span class="att-pill">👥 ${t('Total','මුළු')}: ${attDraft.length}</span>
+        <span class="att-pill" style="background:var(--green-soft);color:var(--green)">✓ ${t('Present','පැමිණි')}: ${p}</span>
+        <span class="att-pill" style="background:var(--red-soft);color:var(--red)">✕ ${t('Absent','නොපැමිණි')}: ${a}</span>
+        <span class="att-pill" style="background:var(--amber-soft);color:var(--amber)">⏱ ${t('Late','ප්‍රමාද')}: ${l}</span>
+        <span class="att-pill" style="background:var(--blue-soft);color:var(--blue)">ℹ ${t('Leave','නිවාඩු')}: ${lv}</span>
+      </div>
+      <div class="toolbar">
+        <button class="btn-soft" onclick="markAllAtt('Present')">✓ ${t('All Present','සියල්ල පැමිණි')}</button>
+        <button class="btn-danger" onclick="markAllAtt('Absent')">✕ ${t('All Absent','සියල්ල නොපැමිණි')}</button>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>${t('Admission No.','ඇතුළත් අංකය')}</th><th>${t('Student Name','සිසුවාගේ නම')}</th><th>${t('Grade / Class','ශ්‍රේණිය / පන්තිය')}</th><th>${t('Mark Attendance (Auto-Save)','පැමිණීම ලකුණු කරන්න (Auto-Save)')}</th><th>${t('Remarks','සටහන්')}</th></tr></thead>
+        <tbody>
+          ${attDraft.map((r,i)=>`<tr>
+            <td>${i+1}</td>
+            <td><b>${esc(r.studentAdmission||'—')}</b></td>
+            <td>${esc(r.studentName||'—')}</td>
+            <td><span class="tag">${esc(r.grade||'—')} ${esc(r.className||'')}</span></td>
+            <td>
+              <div class="att-toggle-group">
+                <button type="button" class="att-btn Present ${r.status==='Present'?'active':''}" onclick="setAttStatus(${i},'Present')">✓ Present</button>
+                <button type="button" class="att-btn Absent ${r.status==='Absent'?'active':''}" onclick="setAttStatus(${i},'Absent')">✕ Absent</button>
+                <button type="button" class="att-btn Late ${r.status==='Late'?'active':''}" onclick="setAttStatus(${i},'Late')">⏱ Late</button>
+                <button type="button" class="att-btn Leave ${r.status==='Leave'?'active':''}" onclick="setAttStatus(${i},'Leave')">ℹ Leave</button>
+              </div>
+            </td>
+            <td><input style="width:140px;padding:7px 9px;border:1px solid #dbe3ee;border-radius:8px" value="${esc(r.remarks)}" placeholder="${t('Optional note','සටහනක්')}" onchange="setAttRemark(${i},this.value)"></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div class="att-save-bar">
+      <div class="muted">${t('Date selected','තෝරාගත් දිනය')}: <b>${esc($('attDate').value)}</b> · <span style="color:var(--green);font-weight:700">● ${t('Auto-Save ON (IndexedDB)','Auto-Save සක්‍රීයයි (IndexedDB)')}</span></div>
+      <button class="btn-green" onclick="saveAttendanceSheet(false)">💾 ${t('Save All Class Attendance','සියලුම පැමිණීම සුරකින්න')}</button>
+    </div>`;
+}
+
+async function saveAttendanceSheet(silent=false){
+  const date = $('attDate').value;
+  if(!date) return toast(t('Please select a date','කරුණාකර දිනයක් තෝරන්න'));
+  const existing = await all('attendance');
+  for(const r of attDraft){
+    if(!r.studentAdmission) continue;
+    const dup = existing.find(a=>a.date===date && String(a.studentAdmission||'').trim().toLowerCase()===r.studentAdmission.toLowerCase());
+    const obj = {
+      date,
+      studentAdmission: r.studentAdmission,
+      studentName: r.studentName,
+      grade: r.grade ? Number(r.grade) : '',
+      className: r.className,
+      status: r.status,
+      remarks: r.remarks,
+      updatedAt: new Date().toISOString()
+    };
+    if(dup) obj.id = Number(dup.id);
+    else if(r.existingId) obj.id = Number(r.existingId);
+    const savedId = await put('attendance', obj);
+    r.existingId = savedId;
+  }
+  if(!silent) toast(t(`Saved attendance for ${attDraft.length} students (no duplicates)`,`සිසුන් ${attDraft.length} දෙනෙකුගේ පැමිණීම සුරැකිණි`));
+  renderAttReport();
+  renderAttHistory();
+}
+
+async function renderAttReport(){
+  const type = $('repType')?.value || 'daily';
+  if($('repDate')) $('repDate').classList.toggle('hidden', type!=='daily');
+  if($('repMonth')) $('repMonth').classList.toggle('hidden', type!=='monthly');
+
+  const dateVal = $('repDate')?.value || new Date().toISOString().slice(0,10);
+  const monthVal = $('repMonth')?.value || dateVal.slice(0,7);
+  const rows = await all('attendance');
+
+  const filtered = type==='daily'
+    ? rows.filter(r=>r.date===dateVal)
+    : rows.filter(r=>String(r.date||'').startsWith(monthVal));
+
+  const p = filtered.filter(r=>normStatus(r.status)==='Present').length;
+  const a = filtered.filter(r=>normStatus(r.status)==='Absent').length;
+  const l = filtered.filter(r=>normStatus(r.status)==='Late').length;
+  const lv = filtered.filter(r=>normStatus(r.status)==='Leave').length;
+
+  const byStudent = {};
+  filtered.forEach(r=>{
+    const key = String(r.studentAdmission||r.studentName||'—');
+    if(!byStudent[key]) byStudent[key] = {adm:r.studentAdmission||'—', name:r.studentName||'—', grade:r.grade||'—', cls:r.className||'', Present:0, Absent:0, Late:0, Leave:0, total:0};
+    const st = normStatus(r.status);
+    if(byStudent[key][st]!==undefined) byStudent[key][st]++;
+    byStudent[key].total++;
+  });
+  const list = Object.values(byStudent);
+
+  $('attReportArea').innerHTML = `
+    <div class="att-report-grid">
+      <div class="att-rep-card"><strong style="color:var(--green)">${p}</strong><small>✓ ${t('Present','පැමිණි')}</small></div>
+      <div class="att-rep-card"><strong style="color:var(--red)">${a}</strong><small>✕ ${t('Absent','නොපැමිණි')}</small></div>
+      <div class="att-rep-card"><strong style="color:var(--amber)">${l}</strong><small>⏱ ${t('Late','ප්‍රමාද')}</small></div>
+      <div class="att-rep-card"><strong style="color:var(--blue)">${lv}</strong><small>ℹ ${t('Leave','නිවාඩු')}</small></div>
+    </div>
+    ${list.length ? table(
+      [t('Admission No.','ඇතුළත් අංකය'),t('Student Name','සිසුවාගේ නම'),t('Grade/Class','ශ්‍රේණිය/පන්තිය'),t('Present','පැමිණි'),t('Absent','නොපැමිණි'),t('Late','ප්‍රමාද'),t('Leave','නිවාඩු'),t('Total','මුළු')],
+      list.map(s=>[`<b>${esc(s.adm)}</b>`,esc(s.name),esc(s.grade+' '+s.cls),`<span class="tag tag-green">${s.Present}</span>`,`<span class="tag tag-red">${s.Absent}</span>`,`<span class="tag tag-amber">${s.Late}</span>`,`<span class="tag">${s.Leave}</span>`,`<b>${s.total}</b>`])
+    ) : `<div class="empty">${t('No attendance records for this period.','මෙම කාලසීමාව සඳහා පැමිණීම් සටහන් නැත.')}</div>`}`;
+}
+
+async function exportAttReportCSV(){
+  const type = $('repType')?.value || 'daily';
+  const dateVal = $('repDate')?.value || new Date().toISOString().slice(0,10);
+  const monthVal = $('repMonth')?.value || dateVal.slice(0,7);
+  const rows = await all('attendance');
+  const filtered = type==='daily'
+    ? rows.filter(r=>r.date===dateVal)
+    : rows.filter(r=>String(r.date||'').startsWith(monthVal));
+  if(!filtered.length) return toast(t('No data to export','Export කිරීමට දත්ත නැත'));
+  const keys = ['date','studentAdmission','studentName','grade','className','status','remarks'];
+  const csv = [keys.join(','), ...filtered.map(r=>keys.map(k=>'"'+String(k==='status'?normStatus(r[k]):(r[k]??'')).replace(/"/g,'""')+'"').join(','))].join('\n');
+  download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}), `attendance-report-${type==='daily'?dateVal:monthVal}.csv`);
+}
+
+async function renderAttHistory(){
+  const q = ($('attHistoryFilter')?.value||'').toLowerCase();
+  const rows = (await all('attendance')).reverse().filter(r=>Object.values(r).join(' ').toLowerCase().includes(q)).slice(0,40);
+  $('attHistoryArea').innerHTML = rows.length
+    ? table([t('Date','දිනය'),t('Admission No.','ඇතුළත් අංකය'),t('Student','සිසුවා'),t('Grade','ශ්‍රේණිය'),t('Status','තත්ත්වය'),t('Remarks','සටහන්'),t('Action','ක්‍රියා')],
+      rows.map(r=>{
+        const st = normStatus(r.status);
+        const cls = st==='Present'?'tag-green':st==='Absent'?'tag-red':st==='Late'?'tag-amber':'';
+        return [esc(r.date||'—'),esc(r.studentAdmission||'—'),esc(r.studentName||'—'),esc((r.grade||'')+' '+(r.className||'')),`<span class="tag ${cls}">${esc(st)}</span>`,esc(r.remarks||'—'),`<button class="btn-danger" onclick="deleteRecord('attendance',${r.id}).then(()=>{renderAttReport();renderAttHistory();})">✕</button>`];
+      }))
+    : `<div class="empty">${t('No saved attendance records yet.','තවම පැමිණීම් සටහන් නැත.')}</div>`;
+}
+
+const schemas={
+students:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['admission','Admission Number','ඇතුළත් අංකය','text',1],['name','Full name','සම්පූර්ණ නම','text',1],['nameSi','Name in Sinhala','සිංහල නම','text'],['gender','Gender','ස්ත්‍රී/පුරුෂ භාවය','select','Male,Female'],['dob','Date of birth','උපන් දිනය','date'],['grade','Grade (1–13)','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class / Section','පන්තිය / අංශය','text'],['admissionDate','Admission date','ඇතුළත් වූ දිනය','date'],['parent','Parent / Guardian','දෙමාපියා / භාරකරු','text'],['phone','Parent phone','දෙමාපියාගේ දුරකථනය','tel'],['address','Address','ලිපිනය','textarea'],['notes','Notes','සටහන්','textarea']],
+teachers:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['staffNo','Staff number','සේවක අංකය','text'],['name','Full name','සම්පූර්ණ නම','text',1],['nameSi','Name in Sinhala','සිංහල නම','text'],['nic','NIC number','ජාතික හැඳුනුම්පත් අංකය','text'],['phone','Phone','දුරකථන අංකය','tel'],['email','Email','විද්‍යුත් තැපෑල','email'],['subjects','Subjects','විෂයයන්','text'],['classes','Classes','පන්ති','text'],['appointment','Appointment date','පත්වීම් දිනය','date'],['address','Address','ලිපිනය','textarea']],
+classes:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['grade','Grade (1–13)','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['section','Section','අංශය','text'],['classTeacher','Class teacher','පන්තිභාර ගුරුවරයා','text'],['academicYear','Academic year','අධ්‍යයන වර්ෂය','number'],['room','Room number','කාමර අංකය','text']],
+subjects:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['code','Subject code','විෂය කේතය','text'],['name','Subject name','විෂය නම','text',1],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['teacher','Subject teacher','විෂය ගුරුවරයා','text']],
+attendance:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['date','Date','දිනය','date',1],['studentAdmission','Student admission no.','සිසු ඇතුළත් අංකය','text',1],['studentName','Student name','සිසුවාගේ නම','text'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class','පන්තිය','text'],['status','Status','තත්ත්වය','select','Present,Absent,Late,Leave'],['remarks','Remarks','සටහන්','text']],
+exams:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['name','Exam name','විභාගයේ නම','text',1],['year','Year','වර්ෂය','number',1],['term','Term','වාරය','select','Term 1,Term 2,Term 3'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['startDate','Start date','ආරම්භක දිනය','date'],['endDate','End date','අවසන් දිනය','date'],['notes','Notes','සටහන්','textarea']],
+results:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['examName','Exam name','විභාගය','text',1],['year','Year','වර්ෂය','number'],['term','Term','වාරය','select','Term 1,Term 2,Term 3'],['admission','Student admission no.','සිසු ඇතුළත් අංකය','text',1],['studentName','Student name','සිසුවාගේ නම','text'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['subject','Subject','විෂය','text',1],['marks','Marks (0–100)','ලකුණු (0–100)','number',1],['gradeResult','Grade / Result','ශ්‍රේණි ප්‍රතිඵලය','text'],['remarks','Remarks','සටහන්','text']],
+timetable:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['grade','Grade','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class / Section','පන්තිය / අංශය','text'],['day','Day','දිනය','select','Monday,Tuesday,Wednesday,Thursday,Friday'],['period','Period','කාලපරිච්ඡේදය','text'],['startTime','Start time','ආරම්භක වේලාව','time'],['endTime','End time','අවසන් වේලාව','time'],['subject','Subject','විෂය','text'],['teacher','Teacher','ගුරුවරයා','text'],['room','Room','කාමරය','text']],
+notices:[['photo','Photo (Optional)','ඡායාරූපය (අත්‍යවශ්‍ය නොවේ)','photo'],['title','Notice title','නිවේදන මාතෘකාව','text',1],['date','Date','දිනය','date',1],['audience','Audience','අදාළ පිරිස','select','All,Students,Teachers,Parents,Grade 1–5,Grade 6–11,Grade 12–13'],['details','Notice details','නිවේදන විස්තර','textarea',1]]
+};
+
+function dataPage(c,store){
+  let title=titleFor(store);
+  c.innerHTML=`<div class="panel"><div class="panel-head"><div><h2>${storeIcons[store]||''} ${title}</h2><div class="muted">${t('Create, search, update and manage records','දත්ත එක් කිරීම, සෙවීම සහ කළමනාකරණය')}</div></div><button class="btn-primary" onclick="openForm('${store}')">＋ ${t('Add new','අලුතින් එක් කරන්න')}</button></div><div class="searchrow"><div class="search"><input id="filter" placeholder="${t('Search records...','දත්ත සොයන්න...')}" oninput="filterTable()"></div><button class="btn-plain" onclick="exportCSV('${store}')">⇩ CSV</button></div><div id="tableArea"></div></div>`;
+  currentStore=store;loadTable(store);
+}
+function table(headers,rows,withActions=false){return `<div class="tablewrap"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}${withActions?`<th>${t('Actions','ක්‍රියා')}</th>`:''}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${v??'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+let cachedRows=[];
+async function loadTable(store){cachedRows=await all(store);drawRows()}
+function drawRows(){
+  let store=currentStore,query=($('filter')?.value||'').toLowerCase();
+  let rows=cachedRows.filter(x=>Object.values(x).join(' ').toLowerCase().includes(query));
+  let schema=schemas[store];
+  let headers=schema.map(f=>t(f[1],f[2]));
+  let htmlRows=rows.map(x=>[
+    ...schema.map(f=>f[3]==='photo'?(x.photo?`<img src="${esc(x.photo)}" class="thumb-img" alt="photo">`:`<div class="thumb-placeholder">📷</div>`):esc(x[f[0]]||'—')),
+    `${store==='students'?`<button class="btn-soft" onclick="openStudentProfile(${x.id})">👁</button> `:''}<button class="btn-soft" onclick="editRecord('${store}',${x.id})">${t('Edit','සංස්කරණය')}</button> <button class="btn-danger" onclick="deleteRecord('${store}',${x.id})">✕</button>`
+  ]);
+  $('tableArea').innerHTML=rows.length?table(headers,htmlRows,true):`<div class="empty">${t('No records found. Click “Add new” to create a record.','දත්ත හමු නොවීය. “අලුතින් එක් කරන්න” ඔබා දත්ත එක් කරන්න.')}</div>`;
+}
+function filterTable(){drawRows()}
+async function openForm(store,id=null){
+  currentStore=store;editing=id;
+  let rec=id?cachedRows.find(x=>x.id===id)||null:null;
+  let schema=schemas[store];
+  let regClasses = [];
+  if(store==='attendance' || store==='students'){
+    const [clsStore, stuStore] = await Promise.all([all('classes'), all('students')]);
+    regClasses = getUniqueClasses(clsStore, stuStore);
+  }
+  $('modalIco').textContent = storeIcons[store] || '📝';
+  $('modalTitle').textContent=(id?t('Edit ','සංස්කරණය කරන්න '):t('Add ','එක් කරන්න '))+titleFor(store);
+  $('modalSub').textContent = t('Fill in the fields below and click Save record','පහත තොරතුරු සම්පූර්ණ කර සුරකින්න');
+  $('modalBody').innerHTML=`<form id="recordForm" class="formgrid" onsubmit="return false">${schema.map(f=>{
+    let [key,en,si,type,requiredOrOptions]=f;
+    let required=requiredOrOptions===1;
+    let opts=type==='select'?requiredOrOptions.split(','):[];
+    let value=rec?.[key]??(key==='date'||key==='admissionDate'?new Date().toISOString().slice(0,10):'');
+    let control = '';
+    if(store==='attendance' && key==='className'){
+      control = `<select name="className" id="formClassName"><option value="">${t('Select registered class...','ලියාපදිංචි පන්තිය තෝරන්න...')}</option>${regClasses.map(c=>`<option value="${esc(c)}" ${String(value)===String(c)?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
+    } else if(store==='attendance' && key==='studentAdmission'){
+      control = `<input name="${key}" id="formAdmInput" type="text" value="${esc(value)}" required placeholder="${t('Enter Admission No...','ඇතුළත් අංකය ඇතුළත් කරන්න...')}" oninput="lookupStudentForAttForm(this.value)"><small id="admLookupMsg"></small>`;
+    } else if(type==='select'){
+      control=`<select name="${key}" ${store==='attendance'?`id="form_${key}"`:''} ${required?'required':''}><option value="">${t('Select...','තෝරන්න...')}</option>${opts.map(o=>`<option value="${esc(o)}" ${String(value)===String(o)?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+    } else if(type==='photo'){
+      control=`<div class="photo-box">
+        <div class="photo-preview" id="photoPreview">${value?`<img src="${esc(value)}" alt="preview">`:'📷'}</div>
+        <div style="flex:1;min-width:160px">
+          <input type="file" id="photoFileInput" accept="image/*" style="padding:7px;background:#fff" onchange="handlePhotoUpload(event)">
+          <input type="hidden" name="photo" id="photoDataInput" value="${esc(value)}">
+          <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+            <small class="muted">${t('Optional · JPG/PNG (auto-resized for IndexedDB)','අත්‍යවශ්‍ය නොවේ · ඕනෑම ඡායාරූපයක්')}</small>
+            <button type="button" class="btn-danger" style="padding:4px 9px;font-size:11px" onclick="clearPhotoInput()">✕ ${t('Remove','ඉවත් කරන්න')}</button>
+          </div>
+        </div>
+      </div>`;
+    } else if(type==='textarea'){
+      control=`<textarea name="${key}" rows="3" ${required?'required':''}>${esc(value)}</textarea>`;
+    } else {
+      control=`<input name="${key}" ${store==='attendance'?`id="form_${key}"`:''} type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='number'?'min="0"':''}>`;
+    }
+    return `<div class="field ${type==='textarea'||type==='photo'?'full':''}"><label>${t(en,si)}${required?' *':''}</label>${control}</div>`;
+  }).join('')}</form>`;
+  $('modalback').classList.add('show');
+  $('saveBtn').onclick=saveRecord;
+}
+
+async function lookupStudentForAttForm(val){
+  const adm = String(val||'').trim().toLowerCase();
+  const msg = $('admLookupMsg');
+  if(!adm){ msg.textContent=''; msg.className=''; return; }
+  const students = await all('students');
+  const s = students.find(x=>String(x.admission||'').trim().toLowerCase()===adm);
+  if(s){
+    if($('form_studentName')) $('form_studentName').value = s.name || s.nameSi || '';
+    if($('form_grade')) $('form_grade').value = String(s.grade||'');
+    if($('formClassName')){
+      const clsVal = String(s.className||'').trim();
+      if(clsVal && ![...$('formClassName').options].some(o=>o.value===clsVal)){
+        const opt = document.createElement('option');
+        opt.value = clsVal; opt.textContent = clsVal;
+        $('formClassName').appendChild(opt);
+      }
+      $('formClassName').value = clsVal;
+    }
+    msg.className = 'field-ok';
+    msg.textContent = `✓ ${t('Student found: ','සිසුවා හමු විය: ')}${s.name||s.nameSi} (Grade ${s.grade||'-'} ${s.className||''})`;
+  } else {
+    msg.className = 'field-err';
+    msg.textContent = `✕ ${t('Invalid Admission Number! No student found.','වැරදි Admission Number එකකි! එම අංකයට සිසුවෙකු හමු නොවීය.')}`;
+  }
+}
+async function editRecord(store,id){currentStore=store;cachedRows=await all(store);openForm(store,id)}
+
+function handlePhotoUpload(e){
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    const img = new Image();
+    img.onload = function(){
+      const maxSize = 420;
+      let w = img.width, h = img.height;
+      if(w > h && w > maxSize){ h = Math.round(h * maxSize / w); w = maxSize; }
+      else if(h > maxSize){ w = Math.round(w * maxSize / h); h = maxSize; }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      if($('photoDataInput')) $('photoDataInput').value = dataUrl;
+      if($('photoPreview')) $('photoPreview').innerHTML = `<img src="${dataUrl}" alt="preview">`;
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function clearPhotoInput(){
+  if($('photoDataInput')) $('photoDataInput').value = '';
+  if($('photoFileInput')) $('photoFileInput').value = '';
+  if($('photoPreview')) $('photoPreview').innerHTML = '📷';
+}
+
+function closeModal(){$('modalback').classList.remove('show')}
+async function saveRecord(){
+  let form=$('recordForm');if(!form.reportValidity())return;
+  let obj=Object.fromEntries(new FormData(form).entries());
+
+  if(currentStore==='attendance'){
+    const adm = String(obj.studentAdmission||'').trim();
+    const students = await all('students');
+    const matched = students.find(s=>String(s.admission||'').trim().toLowerCase()===adm.toLowerCase());
+    if(!matched){
+      toast(t('Error: Invalid Admission Number! Student not found.','දෝෂයකි: වැරදි Admission Number එකකි! සිසුවා හමු නොවීය.'));
+      if($('admLookupMsg')){
+        $('admLookupMsg').className='field-err';
+        $('admLookupMsg').textContent=`✕ ${t('Invalid Admission Number! No student found.','වැරදි Admission Number එකකි! එම අංකයට සිසුවෙකු හමු නොවීය.')}`;
+      }
+      return;
+    }
+    obj.studentAdmission = matched.admission;
+    obj.studentName = obj.studentName || matched.name || matched.nameSi || '';
+    obj.grade = obj.grade || matched.grade || '';
+    obj.className = obj.className || matched.className || '';
+
+    const allAtt = await all('attendance');
+    const duplicate = allAtt.find(a=>a.date===obj.date && String(a.studentAdmission||'').trim().toLowerCase()===adm.toLowerCase() && Number(a.id)!==Number(editing||0));
+    if(duplicate){
+      toast(t('Duplicate! Attendance already recorded for this student on this date.','දෝෂයකි: මෙම දිනයේ මෙම සිසුවාගේ Attendance දැනටමත් Save කර ඇත.'));
+      return;
+    }
+  }
+
+  for(let k in obj)if(k==='marks'||k==='year'||k==='grade')obj[k]=obj[k]===''?'':Number(obj[k]);
+  if(currentStore==='results'&&obj.marks!==''){let m=Number(obj.marks);obj.gradeResult=obj.gradeResult|| (m>=75?'A':m>=65?'B':m>=50?'C':m>=35?'S':'W')}
+  if(editing)obj.id=Number(editing);
+  obj.updatedAt=new Date().toISOString();
+  await put(currentStore,obj);closeModal();
+  if(currentPage==='attendance'){loadAttendanceSheet();renderAttReport();renderAttHistory();}else{loadTable(currentStore);}
+  toast(t('Record saved successfully','දත්ත සාර්ථකව සුරැකිණි'));
+}
+async function deleteRecord(store,id){if(!confirm(t('Delete this record? This cannot be undone.','මෙම දත්ත මකා දමන්නද? මෙය නැවත ලබාගත නොහැක.')))return;await del(store,id);if(currentPage==='attendance'){renderAttHistory();}else{loadTable(store);}toast(t('Record deleted','දත්ත මකා දැමුණි'))}
+function toast(msg){let el=document.createElement('div');el.textContent=msg;el.style='position:fixed;bottom:22px;right:22px;background:#142b4a;color:white;padding:12px 18px;border-radius:12px;z-index:200;box-shadow:0 12px 30px #0004;font-weight:600';document.body.appendChild(el);setTimeout(()=>el.remove(),2600)}
+function exportCSV(store){all(store).then(rows=>{if(!rows.length)return toast(t('No data to export','Export කිරීමට දත්ත නැත'));let keys=Object.keys(schemas[store].reduce((a,f)=>(a[f[0]]=1,a),{}));let csv=[keys.join(','),...rows.map(r=>keys.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),store+'-records.csv')})}
+function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
+async function makeBackup(){let payload={app:'Dhammdinna School Management System',version:2,school:'අ/ධම්මදින්න ම.ව්. Galkulama',createdAt:new Date().toISOString(),data:{}};for(let s of stores)payload.data[s]=await all(s);download(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),'dhammdinna-school-backup-'+new Date().toISOString().slice(0,10)+'.json');toast(t('Backup downloaded','Backup ගොනුව බාගත විය'))}
+function backup(c){c.innerHTML=`<div class="panel"><div class="panel-head"><h2>${t('Backup & Restore','උපස්ථ සහ ප්‍රතිස්ථාපනය')}</h2><span class="tag">IndexedDB</span></div><div class="notice">${t('Make regular backups. Backups include all records in this browser database. Keep a copy on a separate device or secure drive.','නිතිපතා Backup ලබාගන්න. මෙම Browser දත්ත ගබඩාවේ සියලුම වාර්තා Backup එකට ඇතුළත් වේ. වෙනත් උපාංගයක හෝ ආරක්ෂිත Drive එකක පිටපතක් තබාගන්න.')}</div><div class="toolbar"><button class="btn-primary" onclick="makeBackup()">⇩ ${t('Download full backup','සම්පූර්ණ Backup බාගත කරන්න')}</button><button class="btn-soft" onclick="$('restoreFile').click()">⇧ ${t('Restore from JSON','JSON වෙතින් Restore කරන්න')}</button></div><p class="muted">${t('Restore replaces the current local records. Export a backup first.','Restore කිරීමෙන් දැනට ඇති දේශීය දත්ත වෙනුවට Backup දත්ත ඇතුළත් වේ. පළමුව Backup එකක් ලබාගන්න.')}</p><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><h3>${t('Database information','දත්ත ගබඩා තොරතුරු')}</h3><div id="dbStats"></div></div>`;Promise.all(stores.map(all)).then(a=>$('dbStats').innerHTML=stores.map((s,i)=>`<p>${esc(titleFor(s))}: <b>${a[i].length}</b> ${t('records','වාර්තා')}</p>`).join(''))}
+$('restoreFile').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let p=JSON.parse(await f.text());if(!p.data||!confirm(t('Replace all current records with this backup?','දැනට ඇති සියලුම දත්ත මෙම Backup එකෙන් ප්‍රතිස්ථාපනය කරන්නද?')))return;for(let s of stores){let st=tx(s,'readwrite');st.clear();for(let row of (p.data[s]||[]))st.put(row)}setTimeout(()=>{toast(t('Restore completed. Reloading...','Restore සම්පූර්ණයි. නැවත Load වේ...'));setTimeout(()=>render(),500)},300)}catch(err){alert(t('Invalid backup file.','Backup ගොනුව නිවැරදි නැත.'))}e.target.value=''});
+function reports(c){c.innerHTML=`<div class="panel"><h2>${t('School reports','පාසල් වාර්තා')}</h2><p class="muted">${t('Choose a module to export its records as CSV. You can open CSV files in Excel.','CSV ලෙස වාර්තා ලබාගැනීමට Module එකක් තෝරන්න. CSV ගොනු Excel මගින් විවෘත කළ හැක.')}</p><div class="quick">${stores.map(s=>`<button onclick="exportCSV('${s}')"><span>📄</span>${titleFor(s)}<small>CSV Export</small></button>`).join('')}</div></div>`}
+
+function savePins(){
+  const pins = {
+    teacher: $('pinTeacher').value.trim() || DEFAULT_PINS.teacher,
+    principal: $('pinPrincipal').value.trim() || DEFAULT_PINS.principal,
+    admin: $('pinAdmin').value.trim() || DEFAULT_PINS.admin
+  };
+  localStorage.setItem('dhamma_pins', JSON.stringify(pins));
+  toast(t('Login PINs updated successfully','PIN අංක සාර්ථකව යාවත්කාලීන විය'));
+}
+function settings(c){
+  const pins = getPins();
+  c.innerHTML=`<div class="panel"><h2>${t('School settings','පාසල් සැකසුම්')}</h2>
+  <div class="field" style="max-width:500px;margin-top:18px"><label>${t('School name','පාසලේ නම')}</label><input value="අ/ධම්මදින්න ම.ව්. Galkulama" readonly></div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+  <h3>${t('Login PIN Management (Admin Only)','පිවිසුම් PIN කළමනාකරණය')}</h3>
+  <div class="formgrid" style="max-width:560px">
+    <div class="field"><label>${t('Teacher PIN','ගුරු PIN')}</label><input id="pinTeacher" value="${esc(pins.teacher)}"></div>
+    <div class="field"><label>${t('Principal PIN','විදුහල්පති PIN')}</label><input id="pinPrincipal" value="${esc(pins.principal)}"></div>
+    <div class="field"><label>${t('Admin PIN (You)','Admin PIN')}</label><input id="pinAdmin" value="${esc(pins.admin)}"></div>
+  </div>
+  <button class="btn-primary" style="margin-top:12px" onclick="savePins()">${t('Save PINs','PIN අංක සුරකින්න')}</button>
+  <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+  <h3>${t('Language','භාෂාව')}</h3><button class="btn-soft" onclick="toggleLang()">${lang==='en'?'සිංහල':'English'}</button></div>`;
+}
+function init(){
+  openDB().then(d=>{
+    db=d;
+    if(currentRole){
+      $('loginOverlay').classList.add('hidden');
+      applyLang();
+      render();
+    } else {
+      applyLang();
+    }
+  }).catch(()=>{document.querySelector('main').innerHTML='<p>Unable to open local database. Please use a modern browser with IndexedDB enabled.</p>'});
+}
+init();
+</script></body></html>
