@@ -944,7 +944,10 @@ notices:[['title','Notice title','නිවේදන මාතෘකාව','tex
 
 function dataPage(c,store){
   let title=titleFor(store);
-  c.innerHTML=`<div class="panel"><div class="panel-head"><div><h2>${storeIcons[store]||''} ${title}</h2><div class="muted">${t('Create, search, update and manage records','දත්ත එක් කිරීම, සෙවීම සහ කළමනාකරණය')}</div></div><button class="btn-primary" onclick="openForm('${store}')">＋ ${t('Add new','අලුතින් එක් කරන්න')}</button></div><div class="searchrow"><div class="search"><input id="filter" placeholder="${t('Search records...','දත්ත සොයන්න...')}" oninput="filterTable()"></div><button class="btn-plain" onclick="exportCSV('${store}')">⇩ CSV</button></div><div id="tableArea"></div></div>`;
+  let extraBtn = store === 'results'
+    ? `<button class="btn-green" onclick="openBulkResultsForm()">＋ ${t('Add All Subjects','සියලුම විෂයයන් එක්කරන්න')}</button> `
+    : '';
+  c.innerHTML=`<div class="panel"><div class="panel-head"><div><h2>${storeIcons[store]||''} ${title}</h2><div class="muted">${t('Create, search, update and manage records','දත්ත එක් කිරීම, සෙවීම සහ කළමනාකරණය')}</div></div><div class="toolbar">${extraBtn}<button class="btn-primary" onclick="openForm('${store}')">＋ ${t('Add new','අලුතින් එක් කරන්න')}</button></div></div><div class="searchrow"><div class="search"><input id="filter" placeholder="${t('Search records...','දත්ත සොයන්න...')}" oninput="filterTable()"></div><button class="btn-plain" onclick="exportCSV('${store}')">⇩ CSV</button></div><div id="tableArea"></div></div>`;
   currentStore=store;loadTable(store);
 }
 function table(headers,rows,withActions=false){return `<div class="tablewrap"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}${withActions?`<th>${t('Actions','ක්‍රියා')}</th>`:''}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${v??'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
@@ -2310,5 +2313,185 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
     }
   });
 })();
+
+async function openBulkResultsForm(){
+  if(isReadOnly()){ toast(t('View only mode: changes are disabled.','බැලීමට පමණි: වෙනස්කම් කළ නොහැක.')); return; }
+  currentStore = 'results';
+  editing = null;
+  const [examsList, subList] = await Promise.all([all('exams'), all('subjects')]);
+  const currentYear = new Date().getFullYear();
+
+  $('modalIco').textContent = '📊';
+  $('modalTitle').textContent = t('Add All Subjects Results','සියලුම විෂයයන්ගේ ප්‍රතිඵල එක්කරන්න');
+  $('modalSub').textContent = t('Enter student details once and fill marks for all subjects together','ළමයාගේ විස්තර එක් වරක් ඇතුළත් කර සියලුම විෂයයන්ට ලකුණු දමන්න');
+
+  $('modalBody').innerHTML = `
+    <form id="bulkResultsForm" onsubmit="return false">
+      <div class="formgrid" style="margin-bottom:16px">
+        <div class="field">
+          <label>${t('Exam name','විභාගය')} *</label>
+          <input id="brExamName" list="brExamsDatalist" required placeholder="${t('e.g. Term Test 1','උදා: පළමු වාර විභාගය')}">
+          <datalist id="brExamsDatalist">${examsList.map(e=>`<option value="${esc(e.name)}">`).join('')}</datalist>
+        </div>
+        <div class="field">
+          <label>${t('Year','වර්ෂය')}</label>
+          <input id="brYear" type="number" value="${currentYear}" min="2000">
+        </div>
+        <div class="field">
+          <label>${t('Term','වාරය')}</label>
+          <select id="brTerm">
+            <option value="Term 1">Term 1</option>
+            <option value="Term 2">Term 2</option>
+            <option value="Term 3">Term 3</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>${t('Grade','ශ්‍රේණිය')}</label>
+          <select id="brGrade" onchange="loadBulkSubjectRows()">
+            <option value="">${t('All / Select...','සියල්ල / තෝරන්න...')}</option>
+            ${[1,2,3,4,5,6,7,8,9,10,11,12,13].map(g=>`<option value="${g}">${g}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>${t('Student admission no.','සිසු ඇතුළත් අංකය')} *</label>
+          <input id="brAdmission" type="text" required placeholder="${t('Enter Admission No...','ඇතුළත් අංකය...')}" oninput="lookupStudentForBulkResults(this.value)">
+          <small id="brStuMsg"></small>
+        </div>
+        <div class="field">
+          <label>${t('Student name','සිසුවාගේ නම')}</label>
+          <input id="brStudentName" type="text" placeholder="${t('Student full name','සිසුවාගේ නම')}">
+        </div>
+      </div>
+
+      <div class="section-sub" style="justify-content:space-between">
+        <span>📚 ${t('Subjects & Marks','විෂයයන් සහ ලකුණු')}</span>
+        <button type="button" class="btn-soft" style="padding:6px 10px;font-size:12px" onclick="addBulkSubjectRow()">＋ ${t('Add Subject Row','විෂයයක් එක්කරන්න')}</button>
+      </div>
+      <div class="tablewrap">
+        <table style="min-width:520px">
+          <thead>
+            <tr>
+              <th>${t('Subject','විෂය')}</th>
+              <th style="width:110px">${t('Marks (0–100)','ලකුණු')}</th>
+              <th style="width:90px">${t('Grade','ශ්‍රේණිය')}</th>
+              <th>${t('Remarks','සටහන්')}</th>
+              <th style="width:46px"></th>
+            </tr>
+          </thead>
+          <tbody id="brRowsBody"></tbody>
+        </table>
+      </div>
+      <small class="muted" style="display:block;margin-top:8px">${t('Only rows with a Subject name and Marks filled in will be saved.','විෂය සහ ලකුණු ඇතුළත් කළ පේළි පමණක් සුරැකේ.')}</small>
+    </form>
+  `;
+
+  window._allSubjectsCache = subList;
+  loadBulkSubjectRows();
+  $('modalback').classList.add('show');
+  $('saveBtn').onclick = saveBulkResults;
+
+function calcResultGrade(marks){
+  let m = Number(marks);
+  if(isNaN(m) || marks === '') return '';
+  if(m >= 75) return 'A';
+  if(m >= 65) return 'B';
+  if(m >= 50) return 'C';
+  if(m >= 35) return 'S';
+  return 'W';
+}
+};
+
+
+async function lookupStudentForBulkResults(adm){
+  const msg = $('brStuMsg');
+  const q = String(adm||'').trim().toLowerCase();
+  if(!q){ if(msg) msg.textContent=''; return; }
+  const students = await all('students');
+  const found = students.find(s => String(s.admission||'').trim().toLowerCase() === q);
+  if(found){
+    if($('brStudentName')) $('brStudentName').value = found.name || '';
+    if($('brGrade') && found.grade){
+      $('brGrade').value = String(found.grade);
+      loadBulkSubjectRows();
+    }
+    if(msg){ msg.className='field-ok'; msg.textContent = '✓ ' + (found.name||'Student found'); }
+  } else {
+    if(msg){ msg.className='field-err'; msg.textContent = t('Admission no. not found (you can type name manually)','ඇතුළත් අංකය හමු නොවීය'); }
+  }
+}
+
+function addBulkSubjectRow(subjectName=''){
+  const tbody = $('brRowsBody');
+  if(!tbody) return;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input type="text" class="br-sub" value="${esc(subjectName)}" placeholder="${t('Subject name','විෂය නම')}" style="width:100%;padding:7px 9px;border:1px solid #dbe3ee;border-radius:8px"></td>
+    <td><input type="number" class="br-marks" min="0" max="100" placeholder="0–100" style="width:100%;padding:7px 9px;border:1px solid #dbe3ee;border-radius:8px" oninput="const g=this.closest('tr').querySelector('.br-grade'); if(g) g.value=calcResultGrade(this.value);"></td>
+    <td><input type="text" class="br-grade" placeholder="A/B/C/S/W" style="width:100%;padding:7px 9px;border:1px solid #dbe3ee;border-radius:8px"></td>
+    <td><input type="text" class="br-rem" placeholder="${t('Remarks','සටහන්')}" style="width:100%;padding:7px 9px;border:1px solid #dbe3ee;border-radius:8px"></td>
+    <td><button type="button" class="btn-danger" style="padding:5px 8px;font-size:12px" onclick="this.closest('tr').remove()">✕</button></td>
+  `;
+  tbody.appendChild(tr);
+}
+
+function loadBulkSubjectRows(){
+  const tbody = $('brRowsBody');
+  if(!tbody) return;
+  const grade = String($('brGrade')?.value || '').trim();
+  const subs = window._allSubjectsCache || [];
+  let filtered = grade ? subs.filter(s => String(s.grade||'').trim() === grade) : subs;
+  // unique subject names
+  const names = [...new Set(filtered.map(s => (s.name||'').trim()).filter(Boolean))];
+  tbody.innerHTML = '';
+  if(names.length){
+    names.forEach(n => addBulkSubjectRow(n));
+  } else {
+    ['Sinhala','Mathematics','Science','English','History','Buddhism'].forEach(n => addBulkSubjectRow(n));
+  }
+}
+
+async function saveBulkResults(){
+  if(isReadOnly()){ toast(t('View only mode: changes are disabled.','බැලීමට පමණි: වෙනස්කම් කළ නොහැක.')); return; }
+  const examName = ($('brExamName')?.value || '').trim();
+  const year = ($('brYear')?.value || '').trim();
+  const term = ($('brTerm')?.value || '').trim();
+  const grade = ($('brGrade')?.value || '').trim();
+  const admission = ($('brAdmission')?.value || '').trim();
+  const studentName = ($('brStudentName')?.value || '').trim();
+
+  if(!examName || !admission){
+    toast(t('Please enter Exam name and Student admission no.','කරුණාකර විභාගයේ නම සහ ළමයාගේ ඇතුළත් අංකය දමන්න.'));
+    return;
+  }
+
+  const rows = [...document.querySelectorAll('#brRowsBody tr')];
+  const toSave = [];
+  for(const tr of rows){
+    const subject = (tr.querySelector('.br-sub')?.value || '').trim();
+    const marksRaw = (tr.querySelector('.br-marks')?.value || '').trim();
+    const gradeResult = (tr.querySelector('.br-grade')?.value || '').trim() || calcResultGrade(marksRaw);
+    const remarks = (tr.querySelector('.br-rem')?.value || '').trim();
+    if(subject && marksRaw !== ''){
+      toSave.push({
+        examName, year, term, admission, studentName, grade,
+        subject, marks: Number(marksRaw), gradeResult, remarks
+      });
+    }
+  }
+
+  if(!toSave.length){
+    toast(t('Please enter marks for at least one subject.','අවම වශයෙන් එක් විෂයයකටවත් ලකුණු ඇතුළත් කරන්න.'));
+    return;
+  }
+
+  for(const rec of toSave){
+    await put('results', rec);
+  }
+  closeModal();
+  await loadTable('results');
+  if(typeof toast === 'function'){
+    toast(t(`Saved ${toSave.length} subject results successfully!`, `විෂයයන් ${toSave.length} ක ප්‍රතිඵල සාර්ථකව සුරැකුණා!`));
+  }
+}
 </script>
 </body></html>
