@@ -275,18 +275,19 @@ tr:last-child td{border-bottom:0}
   <button data-page="reports"><span class="ico">📄</span><span data-en="Reports" data-si="වාර්තා">Reports</span></button>
   <button data-page="backup"><span class="ico">💾</span><span data-en="Backup & Restore" data-si="උපස්ථ සහ ප්‍රතිස්ථාපනය">Backup & Restore</span></button>
   <button data-page="settings"><span class="ico">⚙</span><span data-en="Settings" data-si="සැකසුම්">Settings</span></button>
-    <div class="navlabel" data-en="EXTRA MODULES" data-si="අමතර අංශ" style="margin-top:10px;border-top:1px solid rgba(255,255,255,0.12);padding-top:12px;">EXTRA MODULES</div>
-  <button type="button" data-page="progress8" data-sms-extra="progress8" style="display:flex!important;align-items:center!important;opacity:1!important;visibility:visible!important;color:#fff!important;background:rgba(255,255,255,0.06)!important;margin:4px 0!important;"><span class="ico">📈</span><span data-en="Progress Files (1-8)" data-si="ප්‍රගති ගොනු 1-8">Progress Files (1-8)</span></button>
-  <button type="button" data-page="staffdetails" data-sms-extra="staffdetails" style="display:flex!important;align-items:center!important;opacity:1!important;visibility:visible!important;color:#fff!important;background:rgba(255,255,255,0.06)!important;margin:4px 0!important;"><span class="ico">👤</span><span data-en="Staff Details" data-si="කාර්ය මණ්ඩලය">Staff Details</span></button>
-  <button type="button" data-page="academicdetails" data-sms-extra="academicdetails" style="display:flex!important;align-items:center!important;opacity:1!important;visibility:visible!important;color:#fff!important;background:rgba(255,255,255,0.06)!important;margin:4px 0!important;"><span class="ico">📘</span><span data-en="Academic Details" data-si="අධ්‍යයන තොරතුරු">Academic Details</span></button>
-  <button type="button" data-page="schoolassets" data-sms-extra="schoolassets" style="display:flex!important;align-items:center!important;opacity:1!important;visibility:visible!important;color:#fff!important;background:rgba(255,255,255,0.06)!important;margin:4px 0 36px 0!important;"><span class="ico">🏢</span><span data-en="School Assets" data-si="පාසල් වත්කම්">School Assets</span></button>
+    <div class="navlabel" data-en="EXTRA MODULES" data-si="අමතර අංශ">EXTRA MODULES</div>
+  <button type="button" data-page="progress8" data-sms-extra="progress8"><span class="ico">📈</span><span data-en="Progress Files (1-8)" data-si="ප්‍රමති ගොනු 1-8">Progress Files (1-8)</span></button>
+  <button type="button" data-page="staffdetails" data-sms-extra="staffdetails"><span class="ico">👤</span><span data-en="Staff Details" data-si="කාර්ය මණ්ඩලය">Staff Details</span></button>
+  <button type="button" data-page="academicdetails" data-sms-extra="academicdetails"><span class="ico">📘</span><span data-en="Academic Details" data-si="අධ්‍යයන තොරතුරු">Academic Details</span></button>
+  <button type="button" data-page="schoolassets" data-sms-extra="schoolassets"><span class="ico">🏢</span><span data-en="School Assets" data-si="පාසල් වත්කම්">School Assets</span></button>
+  <button type="button" data-page="adminmaster" data-admin-only="true"><span class="ico">🛡️</span><span data-en="Admin Master (5287)" data-si="පරිපාලක පාලනය (5287)">Admin Master (5287)</span></button>
 </nav>
 </aside>
 <main class="main">
  <header class="topbar">
   <div style="display:flex;gap:10px;align-items:center"><button class="btn-plain mobilemenu" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button><div><div class="crumb">අ/ධම්මදින්න ම.ව්. / <span id="crumb">Dashboard</span></div><h1 id="pageTitle">Dashboard</h1></div></div>
   <div class="actions">
-    <span class="status"><i class="dot"></i><span data-en="Offline-ready" data-si="Offline සූදානම්">Offline-ready</span></span>
+    <span class="status"><i class="dot"></i><span data-en="Firebase + Local Storage" data-si="Firebase + Local Storage">Firebase + Local Storage</span></span>
     <button class="btn-soft" id="langBtn" onclick="toggleLang()">සිංහල</button>
     <button class="btn-danger" onclick="logout()" data-en="Logout" data-si="ඉවත් වන්න">Logout</button>
   </div>
@@ -384,6 +385,11 @@ function attemptLogin(e){
   if(pin === pins[selectedLoginRole]){
     currentRole = selectedLoginRole;
     sessionStorage.setItem('dhamma_role', currentRole);
+    if (selectedLoginRole === 'admin' && pin === '5287') {
+      sessionStorage.setItem('dhamma_admin_5287', '1');
+    } else if (selectedLoginRole === 'admin') {
+      sessionStorage.removeItem('dhamma_admin_5287');
+    }
     $('loginOverlay').classList.add('hidden');
     applyRoleUI();
     go('dashboard');
@@ -444,6 +450,9 @@ function render(){
   if($('pageTitle')) $('pageTitle').textContent=title;
   if($('crumb')) $('crumb').textContent=title;
   let c=$('content') || document.querySelector('#content, .content, main');
+  if(currentPage==='adminmaster'){
+    if(typeof window.renderAdminMaster==='function'){ window.renderAdminMaster(c); return; }
+  }
   if(currentPage==='progress8'||currentPage==='staffdetails'||currentPage==='academicdetails'||currentPage==='schoolassets'){
     if(typeof window.renderExtraIntoContent==='function'){
       window.renderExtraIntoContent(currentPage, c);
@@ -476,6 +485,7 @@ function dashboard(c){Promise.all(stores.map(all)).then(data=>{
   const canTeachers = currentRole && ROLE_META[currentRole].allowed.includes('teachers');
   const canBackup = currentRole && ROLE_META[currentRole].allowed.includes('backup');
   c.innerHTML=`
+  <div id="cloudLocalStatus" data-state="connecting"><span class="sync-led"></span><span>Firebase + Local Storage</span><strong data-sync-label>Connecting Firebase...</strong><small data-sync-detail>IndexedDB + Local Storage</small><button class="btn-soft" style="margin-left:auto;padding:6px 10px" onclick="window.schoolFirebaseSync&&window.schoolFirebaseSync.syncNow()">↻ Sync Now</button></div>
   <div class="lookup-banner">
     <h2>🔎 ${t('Quick Student Lookup','ඉක්මන් සිසු තොරතුරු සෙවුම')}</h2>
     <p>${t('Enter student name or index / admission number to view full profile, attendance & exam results.','සිසුවාගේ නම හෝ ඇතුළත්/Index අංකය ඇතුළත් කර සියලුම තොරතුරු බලන්න.')}</p>
@@ -1176,166 +1186,132 @@ function init(){
   }).catch(()=>{document.querySelector('main').innerHTML='<p>Unable to open local database. Please use a modern browser with IndexedDB enabled.</p>'});
 }
 init();
-</script><!-- Firebase Realtime Database + LocalStorage Hybrid Sync (v12) -->
+</script><!-- Firebase Realtime Database + IndexedDB multi-device sync -->
 <script>
-  window.FIREBASE_CONFIG = {
-    apiKey: "AIzaSyDDunUvu64oJG5gYWowtA-S-47SCwvTBHg",
-    authDomain: "privet-chat-1b7ed.firebaseapp.com",
-    databaseURL: "https://privet-chat-1b7ed-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "privet-chat-1b7ed",
-    storageBucket: "privet-chat-1b7ed.firebasestorage.app",
-    messagingSenderId: "415349846715",
-    appId: "1:415349846715:web:f7b46fdf2aeb5da0ff2f9e"
-  };
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDDunUvu64oJG5gYWowtA-S-47SCwvTBHg",
+  authDomain: "privet-chat-1b7ed.firebaseapp.com",
+  databaseURL: "https://privet-chat-1b7ed-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "privet-chat-1b7ed",
+  storageBucket: "privet-chat-1b7ed.firebasestorage.app",
+  messagingSenderId: "415349846715",
+  appId: "1:415349846715:web:f7b46fdf2aeb5da0ff2f9e"
+};
 </script>
+<style>
+#cloudLocalStatus{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:#f8fafc;border:1px solid #dbe5f0;border-radius:12px;padding:10px 14px;margin:0 0 16px;font-weight:700}
+#cloudLocalStatus .sync-led{width:10px;height:10px;border-radius:50%;background:#d97706;display:inline-block}
+#cloudLocalStatus[data-state="connected"] .sync-led{background:#16a34a;box-shadow:0 0 0 4px #16a34a20}
+#cloudLocalStatus[data-state="error"] .sync-led{background:#dc2626}
+#cloudLocalStatus small{font-weight:500;color:#64748b}
+</style>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getDatabase, ref, set, onValue, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, onValue, set, onDisconnect } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-const STORAGE_PREFIX = "dhammadinna_sms_";
-const DEFAULT_DB_PATH = "schools/dhammadinna_mv";
-
-class HybridSchoolSync {
-  constructor() {
-    this.db = null;
-    this.path = localStorage.getItem(STORAGE_PREFIX + "firebase_path") || DEFAULT_DB_PATH;
-    this.syncing = false;
-    this.init();
-  }
-
-  init() {
-    const cfg = window.FIREBASE_CONFIG;
-    if (!cfg || !cfg.apiKey || !cfg.databaseURL) {
-      this.setStatus("offline", "Local Only");
-      return;
-    }
-    try {
-      const app = initializeApp(cfg, "dhammadinna_v12");
-      this.db = getDatabase(app);
-      this.setStatus("connecting", "Connecting Firebase...");
-      this.bindRealtime();
-    } catch (err) {
-      console.error("Firebase init failed:", err);
-      this.setStatus("error", "Firebase Error");
-    }
-  }
-
-  setStatus(state, label) {
-    window.__fbSyncStatus = { state, label, updatedAt: new Date().toISOString() };
-    const statusEl = document.querySelector(".status");
-    const dot = document.querySelector(".status .dot");
-    if (statusEl) {
-      const textNode = Array.from(statusEl.childNodes).find(n => n.nodeType === 3);
-      if (textNode) textNode.textContent = " " + label;
-    }
-    if (dot) {
-      dot.style.background =
-        state === "synced" ? "#19a66e" :
-        state === "connecting" ? "#d97706" :
-        state === "error" ? "#c63f50" : "#64748b";
-    }
-  }
-
-  async saveKey(key, value) {
-    if (!this.db || this.syncing) return;
-    try {
-      this.syncing = true;
-      this.setStatus("connecting", "Syncing...");
-      const safeKey = key.replace(/[.#$/\[\]]/g, "_");
-      let parsed = value;
-      if (typeof value === "string") {
-        try { parsed = JSON.parse(value); } catch (_) { parsed = value; }
-      }
-      await set(ref(this.db, `${this.path}/keys/${safeKey}`), {
-        value: parsed,
-        updatedAt: Date.now()
-      });
-      this.setStatus("synced", "Synced (Local + Firebase)");
-    } catch (err) {
-      console.error("Firebase save failed:", err);
-      this.setStatus("error", "Local Saved (Offline)");
-    } finally {
-      this.syncing = false;
-    }
-  }
-
-  async pushAllLocalToFirebase() {
-    if (!this.db) throw new Error("Firebase DB not initialized.");
-    this.setStatus("connecting", "Pushing local records...");
-    const keys = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (!k || k === STORAGE_PREFIX + "firebase_path") continue;
-      const safeKey = k.replace(/[.#$/\[\]]/g, "_");
-      const raw = localStorage.getItem(k);
-      let parsed = raw;
-      try { parsed = JSON.parse(raw); } catch (_) { parsed = raw; }
-      keys[safeKey] = { value: parsed, updatedAt: Date.now() };
-    }
-    await update(ref(this.db, this.path), { keys, pushedAt: Date.now() });
-    this.setStatus("synced", "Synced (Local + Firebase)");
-  }
-
-  bindRealtime() {
-    const dbRef = ref(this.db, `${this.path}/keys`);
-    onValue(dbRef, (snap) => {
-      if (this.syncing) return;
-      const data = snap.val();
-      if (!data) {
-        this.setStatus("synced", "Connected (Empty Cloud)");
-        return;
-      }
-      let changed = false;
-      for (const [safeKey, entry] of Object.entries(data)) {
-        if (!entry || entry.value === undefined) continue;
-        const nextVal = typeof entry.value === "string" ? entry.value : JSON.stringify(entry.value);
-        if (localStorage.getItem(safeKey) !== nextVal) {
-          localStorage.setItem(safeKey, nextVal);
-          changed = true;
-        }
-      }
-      this.setStatus("synced", "Synced (Local + Firebase)");
-      if (changed && typeof window.render === "function") {
-        window.render();
-      }
-    }, (err) => {
-      console.error("Realtime listener error:", err);
-      this.setStatus("error", "Firebase Read Error");
-    });
-  }
+const DB_NAME='dhammdinna_school_db';
+const STORE_NAMES=['students','teachers','classes','subjects','attendance','exams','results','timetable','notices'];
+const ROOT='schools/dhammadinna_mv/school_sync_v29';
+const META='dhammadinna_sms_sync_meta_v29';
+const app=initializeApp(window.FIREBASE_CONFIG,'dhammadinna_school_multidevice_v29');
+const rtdb=getDatabase(app);
+const rootRef=ref(rtdb,ROOT);
+let connected=false, applyingRemote=false, initialized=false, lastHash='', pushTimer=null;
+const status={state:'connecting',label:'Connecting Firebase...',detail:'Local Storage + IndexedDB ready'};
+function showStatus(state,label,detail=''){
+ status.state=state;status.label=label;status.detail=detail;
+ window.__fbSyncStatus={...status,updatedAt:new Date().toISOString()};
+ const top=document.querySelector('.status');
+ if(top){const s=top.querySelector('span');if(s){s.textContent=label;s.removeAttribute('data-en');s.removeAttribute('data-si')}const d=top.querySelector('.dot');if(d)d.style.background=state==='connected'?'#16a34a':state==='error'?'#dc2626':'#d97706';top.title=detail||label}
+ const box=document.getElementById('cloudLocalStatus');
+ if(box){box.dataset.state=state;box.querySelector('[data-sync-label]').textContent=label;box.querySelector('[data-sync-detail]').textContent=detail||'Local Storage + IndexedDB'}
 }
-
-window.HybridSchoolSync = new HybridSchoolSync();
-
-const origSetItem = localStorage.setItem.bind(localStorage);
-localStorage.setItem = function(key, value) {
-  origSetItem(key, value);
-  if (
-    key !== STORAGE_PREFIX + "firebase_path" &&
-    window.HybridSchoolSync &&
-    window.HybridSchoolSync.db &&
-    !window.HybridSchoolSync.syncing
-  ) {
-    window.HybridSchoolSync.saveKey(key, value);
+function stable(v){return JSON.stringify(v)}
+function openSchoolDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function collectLocal(){
+ const idb=await openSchoolDB(), stores={};
+ for(const name of STORE_NAMES){
+  if(!idb.objectStoreNames.contains(name)){stores[name]=[];continue}
+  stores[name]=await new Promise((resolve,reject)=>{const q=idb.transaction(name,'readonly').objectStore(name).getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>reject(q.error)});
+ }
+ idb.close();
+ const local={};
+ for(let i=0;i<localStorage.length;i++){
+  const k=localStorage.key(i);
+  if(!k||k===META||k.startsWith('dhamma_role')||k==='dhamma_lang'||k.startsWith('dhammadinna_sms_sync_meta'))continue;
+  if(k.startsWith('dhammadinna_sms_')||k==='dhamma_pins'){
+   const raw=localStorage.getItem(k);try{local[k]=JSON.parse(raw)}catch{local[k]=raw}
   }
+ }
+ return {schema:1,stores,local,updatedAt:Date.now(),deviceId:getDeviceId()};
+}
+function getDeviceId(){let id=localStorage.getItem('dhammadinna_sms_device_id');if(!id){id='school-'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('dhammadinna_sms_device_id',id)}return id}
+async function applyCloud(data){
+ if(!data||!data.stores)return;
+ applyingRemote=true;
+ try{
+  const idb=await openSchoolDB();
+  for(const name of STORE_NAMES){
+   if(!idb.objectStoreNames.contains(name))continue;
+   await new Promise((resolve,reject)=>{
+    const tx=idb.transaction(name,'readwrite'),os=tx.objectStore(name);
+    os.clear();
+    (Array.isArray(data.stores[name])?data.stores[name]:[]).forEach(row=>{if(row&&row.id!==undefined)os.put(row)});
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+   });
+  }
+  idb.close();
+  if(data.local&&typeof data.local==='object'){
+   Object.entries(data.local).forEach(([k,v])=>{try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v))}catch(e){console.warn('Local key skipped',k,e)}});
+  }
+  lastHash=stable({stores:data.stores,local:data.local||{}});
+  localStorage.setItem(META,JSON.stringify({lastHash,updatedAt:Date.now()}));
+  if(typeof window.render==='function'&&window.currentRole)window.render();
+ }finally{applyingRemote=false}
+}
+async function pushLocal(force=false){
+ if(!connected||applyingRemote||!initialized)return;
+ try{
+  const payload=await collectLocal(), hash=stable({stores:payload.stores,local:payload.local});
+  if(!force&&hash===lastHash)return;
+  showStatus('connecting','Saving to Firebase...','Changes are saved locally first, then synchronized to Firebase.');
+  await set(rootRef,payload);
+  lastHash=hash;localStorage.setItem(META,JSON.stringify({lastHash,updatedAt:Date.now()}));
+  showStatus('connected','Firebase Connected','All school records synchronized. This device uses IndexedDB + Firebase.');
+ }catch(err){console.error('Firebase write failed',err);showStatus('error','Firebase Error',err.message||String(err))}
+}
+window.schoolFirebaseSync={
+ getStatus:()=>({...status}),
+ syncNow:()=>pushLocal(true),
+ refresh:()=>{if(typeof window.render==='function')window.render()}
 };
-
-<script>
-  document.addEventListener('contextmenu', e => e.preventDefault());
-
-  document.addEventListener('keydown', function(e) {
-    if (
-      e.key === 'F12' ||
-      (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.key.toUpperCase())) ||
-      (e.ctrlKey && ['U', 'S'].includes(e.key.toUpperCase()))
-    ) {
-      e.preventDefault();
-    }
-  });
-</script>
-
-
-  
+onValue(ref(rtdb,'.info/connected'),async snap=>{
+ connected=!!snap.val();
+ if(!connected){showStatus('connecting','Connecting Firebase...','Local data remains available on this device.');return}
+ showStatus('connecting','Firebase Connected','Checking cloud data...');
+ try{
+  const {get}=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js");
+  const snapData=await get(rootRef), cloud=snapData.val();
+  if(!initialized){
+   if(cloud&&cloud.stores){await applyCloud(cloud);showStatus('connected','Firebase Connected','Cloud data loaded to this device.')}
+   else{initialized=true;await pushLocal(true);showStatus('connected','Firebase Connected','Initial local records uploaded to Firebase.')}
+   initialized=true;
+  }else showStatus('connected','Firebase Connected','Live synchronization is active.');
+ }catch(err){console.error(err);showStatus('error','Firebase Error',err.message||String(err))}
+},err=>showStatus('error','Firebase Error',err.message||String(err)));
+onValue(rootRef,async snap=>{
+ if(!connected)return;
+ const cloud=snap.val();
+ if(!cloud||!cloud.stores)return;
+ if(!initialized){return}
+ const hash=stable({stores:cloud.stores,local:cloud.local||{}});
+ if(hash!==lastHash){
+  try{await applyCloud(cloud);showStatus('connected','Firebase Connected','Latest shared school data received.')}
+  catch(err){showStatus('error','Sync Error',err.message||String(err))}
+ }
+},err=>showStatus('error','Firebase Read Error',err.message||String(err)));
+setInterval(()=>{if(connected&&initialized)pushLocal(false)},2500);
+window.addEventListener('online',()=>{if(connected)pushLocal(true)});
 </script>
 <!-- Silent Right-Click & DevTools Shortcut Disable -->
 <script>
@@ -1437,6 +1413,38 @@ localStorage.setItem = function(key, value) {
     font-size: 12px;
     cursor: pointer;
   }
+/* v26-extra-nav-css */
+
+#nav button[data-page="progress8"],
+#nav button[data-page="staffdetails"],
+#nav button[data-page="academicdetails"],
+#nav button[data-page="schoolassets"] {
+  display: flex !important;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: #cbd7e7;
+  padding: 10px 12px;
+  margin: 2px 0;
+  font-weight: 550;
+  border-radius: 10px;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+#nav button[data-page="progress8"].active,
+#nav button[data-page="staffdetails"].active,
+#nav button[data-page="academicdetails"].active,
+#nav button[data-page="schoolassets"].active,
+#nav button[data-page="progress8"]:hover,
+#nav button[data-page="staffdetails"]:hover,
+#nav button[data-page="academicdetails"]:hover,
+#nav button[data-page="schoolassets"]:hover {
+  background: #ffffff1c;
+  color: #ffffff;
+}
+
 </style>
 
 <script>
@@ -1473,7 +1481,7 @@ localStorage.setItem = function(key, value) {
     extHost.id = "sms-ext-host";
     extHost.innerHTML = `
       <section id="sms-page-progress8" class="sms-ext-page">
-        <h2>📈 පාසල් ප්‍රගති ගොනු (Files 1–8)</h2>
+        <h2>📈 පාසල් ප්‍රමති ගොනු (Files 1–8)</h2>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
           <button type="button" id="sms-p8-rename-toggle" class="sms-extra-btn">✏️ Rename Files (1–8)</button>
           <span style="font-size:12px;color:#475569;">ඔයාට ඕනේ නම් File 1–8 නම් වෙනස් කරලා ඕනෑම තොරතුරක් + photo add කරන්න පුළුවන්.</span>
@@ -1947,7 +1955,7 @@ localStorage.setItem = function(key, value) {
       const rows = readList(EXTRA_KEYS.progress8).filter(r => activeP8File === "ALL" || String(r.fileNo) === activeP8File);
       c.innerHTML = `
         <div class="card" style="padding:18px;">
-          <h3 style="margin:0 0 10px 0;">📈 Progress Files (1–8) • ප්‍රගති ගොනු</h3>
+          <h3 style="margin:0 0 10px 0;">📈 Progress Files (1–8) • ප්‍රමති ගොනු</h3>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
             <button type="button" class="btn ${activeP8File==="ALL"?"primary":""}" data-p8-tab="ALL">All (1-8)</button>
             ${Object.entries(names).map(([k, lbl]) => `<button type="button" class="btn ${activeP8File===k?"primary":""}" data-p8-tab="${k}">${esc(lbl)}</button>`).join("")}
@@ -2136,17 +2144,18 @@ localStorage.setItem = function(key, value) {
 </script>
 <script>
 (function(){
-  const EXTRA = ['progress8','staffdetails','academicdetails','schoolassets'];
+  const EXTRA = ['progress8','staffdetails','academicdetails','schoolassets','adminmaster'];
   function openExtraTab(page){
     try {
       document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
       const sb = document.getElementById('sidebar');
       if (sb) sb.classList.remove('open');
+      const isSi = (typeof lang !== 'undefined' && lang === 'si');
       const titles = {
-        progress8: 'Progress Files (1-8)',
-        staffdetails: 'Staff Details',
-        academicdetails: 'Academic Details',
-        schoolassets: 'School Assets'
+        progress8: isSi ? 'ප්‍රමති ගොනු 1-8' : 'Progress Files (1-8)',
+        staffdetails: isSi ? 'කාර්ය මණ්ඩලය' : 'Staff Details',
+        academicdetails: isSi ? 'අධ්‍යයන තොරතුරු' : 'Academic Details',
+        schoolassets: isSi ? 'පාසල් වත්කම්' : 'School Assets'
       };
       const pt = document.getElementById('pageTitle');
       const cr = document.getElementById('crumb');
@@ -2170,6 +2179,135 @@ localStorage.setItem = function(key, value) {
       openExtraTab(page);
     }
   }, true);
+})();
+</script>
+<script>
+(function(){
+  const EXTRA = ['progress8','staffdetails','academicdetails','schoolassets'];
+  function ensureExtraNavVisible(){
+    const nav = document.getElementById('nav');
+    if (!nav) return;
+    EXTRA.forEach(p => {
+      const btn = nav.querySelector('button[data-page="'+p+'"]');
+      if (btn) {
+        btn.classList.remove('hidden');
+        btn.style.removeProperty('display');
+        btn.style.display = 'flex';
+      }
+    });
+  }
+  ensureExtraNavVisible();
+  setTimeout(ensureExtraNavVisible, 300);
+  setTimeout(ensureExtraNavVisible, 1200);
+})();
+</script>
+<script>
+(function(){
+  const META_KEY = "dhammadinna_sms_sync_meta_v28";
+  function readMeta(){
+    try { return JSON.parse(localStorage.getItem(META_KEY) || "{}"); } catch (_) { return {}; }
+  }
+  function writeMeta(m){
+    try { origSetItem.call(localStorage, META_KEY, JSON.stringify(m)); } catch (_) {}
+  }
+
+  const origSetItem = Storage.prototype.setItem;
+  const origRemoveItem = Storage.prototype.removeItem;
+  let remoteApplying = false;
+  let queue = [];
+  let flushing = false;
+
+  function enqueuePush(key, value, ts){
+    if (remoteApplying) return;
+    if (!key || key === META_KEY || key === "dhammadinna_sms_firebase_path") return;
+    queue.push({ key, value, ts: ts || Date.now() });
+    flushQueue();
+  }
+
+  async function flushQueue(){
+    if (flushing) return;
+    const sync = window.HybridSchoolSync;
+    if (!sync || !sync.db) return;
+    flushing = true;
+    try {
+      while (queue.length > 0) {
+        const item = queue.shift();
+        const meta = readMeta();
+        meta[item.key] = item.ts;
+        writeMeta(meta);
+        if (typeof sync.saveKey === "function") {
+          const prevSyncing = sync.syncing;
+          sync.syncing = false;
+          await sync.saveKey(item.key, item.value);
+          sync.syncing = prevSyncing;
+        }
+      }
+    } finally {
+      flushing = false;
+    }
+  }
+
+  Storage.prototype.setItem = function(key, value){
+    const strVal = String(value);
+    origSetItem.call(this, key, strVal);
+    if (this === localStorage && !remoteApplying) {
+      const ts = Date.now();
+      const meta = readMeta();
+      meta[key] = ts;
+      writeMeta(meta);
+      enqueuePush(key, strVal, ts);
+    }
+  };
+
+  Storage.prototype.removeItem = function(key){
+    origRemoveItem.call(this, key);
+    if (this === localStorage && !remoteApplying) {
+      const sync = window.HybridSchoolSync;
+      if (sync && sync.db && typeof sync.saveKey === "function") {
+        sync.saveKey(key, null);
+      }
+    }
+  };
+
+  // Expose helper for live multi-PC re-render
+  window.applyRemoteSyncEntry = function(key, nextVal, remoteTs){
+    if (!key || key === META_KEY || key === "dhammadinna_sms_firebase_path") return false;
+    const meta = readMeta();
+    const localTs = meta[key] || 0;
+    const curVal = origSetItem ? localStorage.getItem(key) : null;
+    if (curVal === nextVal) return false;
+    if (remoteTs && localTs && remoteTs < localTs - 500) return false;
+    remoteApplying = true;
+    try {
+      if (nextVal === null || nextVal === undefined) {
+        origRemoveItem.call(localStorage, key);
+      } else {
+        origSetItem.call(localStorage, key, nextVal);
+      }
+      if (remoteTs) {
+        meta[key] = remoteTs;
+        writeMeta(meta);
+      }
+      return true;
+    } finally {
+      remoteApplying = false;
+    }
+  };
+
+  // Periodically flush any queued edits & re-check connection
+  setInterval(() => {
+    if (queue.length > 0) flushQueue();
+  }, 1500);
+
+  // When a remote change arrives, refresh current view if user isn't actively typing in an input
+  window.addEventListener("dhamma:remote-changed", () => {
+    const active = document.activeElement;
+    const isTyping = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT");
+    if (isTyping) return;
+    if (typeof render === "function") {
+      try { render(); } catch (_) {}
+    }
+  });
 })();
 </script>
 </body></html>
