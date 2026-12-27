@@ -62,7 +62,7 @@ body.role-readonly .toolbar button.btn-gold{display:none!important}
 
 /* App Layout */
 .app{display:flex;min-height:100vh}
-.sidebar{width:260px;background:linear-gradient(180deg,var(--navy),var(--navy2));color:#fff;padding:22px 14px;position:fixed;inset:0 auto 0 0;overflow:auto;z-index:5}
+.sidebar{width:260px;background:linear-gradient(180deg,var(--navy),var(--navy2));color:#fff;padding:22px 14px 48px 14px;position:fixed;inset:0 auto 0 0;overflow-y:auto;z-index:5}
 .brand{display:flex;gap:11px;align-items:center;padding:3px 9px 18px;border-bottom:1px solid #ffffff20;margin-bottom:12px}
 .crest{width:66px;height:66px;flex:0 0 66px;object-fit:contain;border-radius:50%;background:#fff;padding:2px;box-shadow:0 6px 14px rgba(0,0,0,.18)}
 .brand strong{display:block;font-size:14px;line-height:1.35}
@@ -275,7 +275,12 @@ tr:last-child td{border-bottom:0}
   <button data-page="reports"><span class="ico">📄</span><span data-en="Reports" data-si="වාර්තා">Reports</span></button>
   <button data-page="backup"><span class="ico">💾</span><span data-en="Backup & Restore" data-si="උපස්ථ සහ ප්‍රතිස්ථාපනය">Backup & Restore</span></button>
   <button data-page="settings"><span class="ico">⚙</span><span data-en="Settings" data-si="සැකසුම්">Settings</span></button>
- </nav>
+    <div class="navlabel" data-en="EXTRA MODULES" data-si="අමතර අංශ" style="margin-top:10px;border-top:1px solid rgba(255,255,255,0.12);padding-top:12px;">EXTRA MODULES</div>
+  <button type="button" data-page="progress8" data-sms-extra="progress8" style="display:flex!important;align-items:center!important;opacity:1!important;visibility:visible!important;color:#fff!important;background:rgba(255,255,255,0.06)!important;margin:4px 0!important;"><span class="ico">📈</span><span data-en="Progress Files (1-8)" data-si="ප්‍රගති ගොනු 1-8">Progress Files (1-8)</span></button>
+  <button type="button" data-page="staffdetails" data-sms-extra="staffdetails" style="display:flex!important;align-items:center!important;opacity:1!important;visibility:visible!important;color:#fff!important;background:rgba(255,255,255,0.06)!important;margin:4px 0!important;"><span class="ico">👤</span><span data-en="Staff Details" data-si="කාර්ය මණ්ඩලය">Staff Details</span></button>
+  <button type="button" data-page="academicdetails" data-sms-extra="academicdetails" style="display:flex!important;align-items:center!important;opacity:1!important;visibility:visible!important;color:#fff!important;background:rgba(255,255,255,0.06)!important;margin:4px 0!important;"><span class="ico">📘</span><span data-en="Academic Details" data-si="අධ්‍යයන තොරතුරු">Academic Details</span></button>
+  <button type="button" data-page="schoolassets" data-sms-extra="schoolassets" style="display:flex!important;align-items:center!important;opacity:1!important;visibility:visible!important;color:#fff!important;background:rgba(255,255,255,0.06)!important;margin:4px 0 36px 0!important;"><span class="ico">🏢</span><span data-en="School Assets" data-si="පාසල් වත්කම්">School Assets</span></button>
+</nav>
 </aside>
 <main class="main">
  <header class="topbar">
@@ -429,21 +434,31 @@ function applyLang(){document.documentElement.lang=lang==='si'?'si':'en';documen
 function toggleLang(){lang=lang==='en'?'si':'en';localStorage.setItem('dhamma_lang',lang);applyLang();render()}
 function titleFor(page){return (labels[page]||[page,page])[lang==='si'?1:0]}
 function go(page){
-  if(currentRole && !ROLE_META[currentRole].allowed.includes(page)) return toast(t('Access restricted for your role','ඔබගේ ගිණුමට මෙම කොටසට අවසර නැත'));
+  const __extraPages=['progress8','staffdetails','academicdetails','schoolassets']; if(!__extraPages.includes(page) && currentRole && ROLE_META[currentRole] && !ROLE_META[currentRole].allowed.includes(page)) return toast(t('Access restricted for your role','ඔබගේ ගිණුමට මෙම කොටසට අවසර නැත'));
   currentPage=page;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('sidebar').classList.remove('open');render()
 }
 $('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)go(b.dataset.page)});
 
 function render(){
   let title=titleFor(currentPage);
-  $('pageTitle').textContent=title;$('crumb').textContent=title;
-  let c=$('content');
+  if($('pageTitle')) $('pageTitle').textContent=title;
+  if($('crumb')) $('crumb').textContent=title;
+  let c=$('content') || document.querySelector('#content, .content, main');
+  if(currentPage==='progress8'||currentPage==='staffdetails'||currentPage==='academicdetails'||currentPage==='schoolassets'){
+    if(typeof window.renderExtraIntoContent==='function'){
+      window.renderExtraIntoContent(currentPage, c);
+      return;
+    }
+  }
   if(currentPage==='dashboard')return dashboard(c);
   if(currentPage==='lookup')return lookupPage(c);
   if(currentPage==='attendance')return attendancePage(c);
   if(currentPage==='reports')return reports(c);
   if(currentPage==='backup')return backup(c);
   if(currentPage==='settings')return settings(c);
+  if(currentPage==='progress8'||currentPage==='staffdetails'||currentPage==='academicdetails'||currentPage==='schoolassets'){
+    if(typeof window.renderExtraIntoContent==='function') return window.renderExtraIntoContent(currentPage, c);
+  }
   return dataPage(c,currentPage);
 }
 
@@ -1336,5 +1351,825 @@ localStorage.setItem = function(key, value) {
       e.preventDefault();
     }
   });
+</script>
+
+<!-- Sidebar Extra Pages: Progress 8, Staff Details, Academic Details, School Assets (v18) -->
+<style>
+  .sms-ext-page {
+    display: none;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 20px;
+    margin: 14px 0;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  }
+  .sms-ext-page.active { display: block; }
+  .sms-ext-page h2 {
+    margin: 0 0 14px 0;
+    font-size: 20px;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sms-ext-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .sms-ext-grid label {
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    gap: 5px;
+  }
+  .sms-ext-grid input,
+  .sms-ext-grid select {
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 400;
+    background: #f8fafc;
+  }
+  .sms-ext-save {
+    background: #0f766e;
+    color: #ffffff;
+    border: none;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sms-ext-save:hover { background: #115e59; }
+  .sms-ext-table-wrap {
+    overflow-x: auto;
+    margin-top: 16px;
+  }
+  .sms-ext-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .sms-ext-table th,
+  .sms-ext-table td {
+    border: 1px solid #e2e8f0;
+    padding: 8px 10px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .sms-ext-table th {
+    background: #f1f5f9;
+    color: #0f172a;
+    font-weight: 700;
+  }
+  .sms-ext-del {
+    background: #dc2626;
+    color: #fff;
+    border: none;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+</style>
+
+<script>
+(function() {
+  const KEYS = {
+    progress8: "dhammadinna_sms_progress8",
+    staffdetails: "dhammadinna_sms_staff_details",
+    academicdetails: "dhammadinna_sms_academic_details",
+    schoolassets: "dhammadinna_sms_school_assets"
+  };
+
+  function readList(key) {
+    try { return JSON.parse(localStorage.getItem(key) || "[]"); }
+    catch (_) { return []; }
+  }
+
+  function writeList(key, list) {
+    localStorage.setItem(key, JSON.stringify(list));
+  }
+
+  function esc(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // Ensure a host container exists inside <main> (or #content / .main)
+  const hostParent = document.querySelector("main") || document.querySelector(".main") || document.body;
+  let extHost = document.getElementById("sms-ext-host");
+  if (!extHost) {
+    extHost = document.createElement("div");
+    extHost.id = "sms-ext-host";
+    extHost.innerHTML = `
+      <section id="sms-page-progress8" class="sms-ext-page">
+        <h2>📈 පාසල් ප්‍රගති ගොනු (Files 1–8)</h2>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+          <button type="button" id="sms-p8-rename-toggle" class="sms-extra-btn">✏️ Rename Files (1–8)</button>
+          <span style="font-size:12px;color:#475569;">ඔයාට ඕනේ නම් File 1–8 නම් වෙනස් කරලා ඕනෑම තොරතුරක් + photo add කරන්න පුළුවන්.</span>
+        </div>
+        <div id="sms-p8-rename-box" style="display:none;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:12px;"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;" id="sms-p8-file-tabs"></div>
+        <form id="sms-form-progress8">
+          <div class="sms-ext-grid">
+            <label>File / Section (1–8)
+              <select name="fileNo" id="sms-p8-fileno">
+                <option value="1">1 - විෂය සංවර්ධනය (Subject Development)</option>
+                <option value="2">2 - භෞතික සංවර්ධනය (Physical Development)</option>
+                <option value="3">3 - අධ්‍යාපන සංවර්ධනය (Educational Development)</option>
+                <option value="4">4 - ශිෂ්‍ය සුබසාධනය (Student Welfare)</option>
+                <option value="5">5 - ක්‍රීඩා හා බාහිර ක්‍රියාකාරකම් (Sports & Co-Curricular)</option>
+                <option value="6">6 - මූල්‍ය හා සම්පත් (Finance & Resources)</option>
+                <option value="7">7 - කාර්ය මණ්ඩල සංවර්ධනය (Staff Development)</option>
+                <option value="8">8 - ප්‍රජා සහභාගීත්වය (Community & Parent)</option>
+              </select>
+            </label>
+            <label>Title / Topic <input type="text" name="title" required placeholder="e.g. Science Lab / Roof Repair"></label>
+            <label>Date <input type="date" name="date"></label>
+            <label>Status
+              <select name="status">
+                <option value="In Progress">In Progress</option>
+                <option value="Completed">Completed</option>
+                <option value="Pending">Pending</option>
+              </select>
+            </label>
+            <label>Responsible Person <input type="text" name="owner" placeholder="Teacher / Committee"></label>
+            <label>Photo (JPG/PNG/WebP) <input type="file" name="photo" id="sms-p8-photo" accept="image/*"></label>
+            <label style="grid-column:1/-1;">Details / Notes <input type="text" name="details" placeholder="Enter detailed progress notes..."></label>
+          </div>
+          <button type="submit" class="sms-ext-save">Save to File</button>
+        </form>
+        <div class="sms-ext-table-wrap">
+          <table class="sms-ext-table">
+            <thead>
+              <tr>
+                <th>File</th><th>Title</th><th>Date</th><th>Status</th><th>Responsible</th><th>Photo</th><th>Details</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="sms-body-progress8"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="sms-page-staffdetails"page-staffdetails" class="sms-ext-page">
+        <h2>🧑‍💼 Staff Details</h2>
+        <form id="sms-form-staffdetails">
+          <div class="sms-ext-grid">
+            <label>Staff Name <input type="text" name="name" required placeholder="Full Name"></label>
+            <label>NIC / Staff ID <input type="text" name="staffId" placeholder="ID / NIC"></label>
+            <label>Designation <input type="text" name="designation" placeholder="Principal / Teacher / Non-Academic"></label>
+            <label>Subject / Role <input type="text" name="subject" placeholder="Subject or Department"></label>
+            <label>Phone <input type="text" name="phone" placeholder="07X-XXXXXXX"></label>
+            <label>Email <input type="email" name="email" placeholder="Optional"></label>
+            <label>Joined Date <input type="date" name="joinedDate"></label>
+            <label>Status
+              <select name="status">
+                <option value="Active">Active</option>
+                <option value="Transferred">Transferred</option>
+                <option value="Retired">Retired</option>
+                <option value="On Leave">On Leave</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit" class="sms-ext-save">Save Staff Member</button>
+        </form>
+        <div class="sms-ext-table-wrap">
+          <table class="sms-ext-table">
+            <thead>
+              <tr>
+                <th>Name</th><th>ID/NIC</th><th>Designation</th><th>Subject/Role</th>
+                <th>Phone</th><th>Email</th><th>Joined</th><th>Status</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="sms-body-staffdetails"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="sms-page-academicdetails" class="sms-ext-page">
+        <h2>📘 Academic Details</h2>
+        <form id="sms-form-academicdetails">
+          <div class="sms-ext-grid">
+            <label>Year <input type="text" name="year" required placeholder="e.g. 2026"></label>
+            <label>Term / Exam <input type="text" name="term" placeholder="Term 1 / Term 2 / Term 3 / O/L"></label>
+            <label>Grade / Class <input type="text" name="grade" placeholder="e.g. Grade 10"></label>
+            <label>Subject <input type="text" name="subject" placeholder="e.g. Mathematics"></label>
+            <label>Teacher In Charge <input type="text" name="teacher" placeholder="Teacher Name"></label>
+            <label>Pass % / Avg <input type="text" name="avg" placeholder="e.g. 78%"></label>
+            <label>Notes <input type="text" name="notes" placeholder="Syllabus / Achievement notes"></label>
+          </div>
+          <button type="submit" class="sms-ext-save">Save Academic Detail</button>
+        </form>
+        <div class="sms-ext-table-wrap">
+          <table class="sms-ext-table">
+            <thead>
+              <tr>
+                <th>Year</th><th>Term/Exam</th><th>Grade</th><th>Subject</th>
+                <th>Teacher</th><th>Pass%/Avg</th><th>Notes</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="sms-body-academicdetails"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="sms-page-schoolassets" class="sms-ext-page">
+        <h2>🏢 School Assets</h2>
+        <form id="sms-form-schoolassets">
+          <div class="sms-ext-grid">
+            <label>Asset Name <input type="text" name="assetName" required placeholder="e.g. Computer / Desk / Projector"></label>
+            <label>Asset Code <input type="text" name="code" placeholder="e.g. AST-001"></label>
+            <label>Category
+              <select name="category">
+                <option value="Furniture">Furniture</option>
+                <option value="IT / Electronics">IT / Electronics</option>
+                <option value="Lab Equipment">Lab Equipment</option>
+                <option value="Sports">Sports</option>
+                <option value="Library">Library</option>
+                <option value="Building / Other">Building / Other</option>
+              </select>
+            </label>
+            <label>Quantity <input type="number" name="qty" min="1" value="1"></label>
+            <label>Condition
+              <select name="condition">
+                <option value="Good">Good</option>
+                <option value="Needs Repair">Needs Repair</option>
+                <option value="Damaged">Damaged</option>
+                <option value="Disposed">Disposed</option>
+              </select>
+            </label>
+            <label>Location / Room <input type="text" name="location" placeholder="e.g. IT Lab / Office"></label>
+            <label>Notes <input type="text" name="notes" placeholder="Serial / Remarks"></label>
+          </div>
+          <button type="submit" class="sms-ext-save">Save School Asset</button>
+        </form>
+        <div class="sms-ext-table-wrap">
+          <table class="sms-ext-table">
+            <thead>
+              <tr>
+                <th>Asset Name</th><th>Code</th><th>Category</th><th>Qty</th>
+                <th>Condition</th><th>Location</th><th>Notes</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="sms-body-schoolassets"></tbody>
+          </table>
+        </div>
+      </section>
+    `;
+    hostParent.appendChild(extHost);
+  }
+
+  function renderModule(name, cols) {
+    const tbody = document.getElementById("sms-body-" + name);
+    if (!tbody) return;
+    const rows = readList(KEYS[name]);
+    tbody.innerHTML = rows.map((row, idx) =>
+      "<tr>" +
+      cols.map(c => "<td>" + esc(row[c]) + "</td>").join("") +
+      `<td><button type="button" class="sms-ext-del" data-del-mod="${name}" data-del-idx="${idx}">Delete</button></td>` +
+      "</tr>"
+    ).join("");
+  }
+
+  const P8_FILES = {
+    "1": "1. විෂය සංවර්ධනය",
+    "2": "2. භෞතික සංවර්ධනය",
+    "3": "3. අධ්‍යාපන සංවර්ධනය",
+    "4": "4. ශිෂ්‍ය සුබසාධනය",
+    "5": "5. ක්‍රීඩා හා බාහිර",
+    "6": "6. මූල්‍ය හා සම්පත්",
+    "7": "7. කාර්ය මණ්ඩල සංවර්ධනය",
+    "8": "8. ප්‍රජා සහභාගීත්වය"
+  };
+  let activeP8File = "ALL";
+
+  function compressPhoto(file) {
+    return new Promise((resolve) => {
+      if (!file) return resolve("");
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const maxW = 800;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.72));
+        };
+        img.onerror = () => resolve("");
+        img.src = ev.target.result;
+      };
+      reader.onerror = () => resolve("");
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderP8Tabs() {
+    const wrap = document.getElementById("sms-p8-file-tabs");
+    if (!wrap) return;
+    const allBtn = `<button type="button" class="sms-extra-btn ${activeP8File==="ALL"?"active":""}" data-p8-file="ALL">All Files (1-8)</button>`;
+    const btns = Object.entries(getP8Names()).map(([k, lbl]) =>
+      `<button type="button" class="sms-extra-btn ${activeP8File===k?"active":""}" data-p8-file="${k}">${esc(lbl)}</button>`
+    ).join("");
+    wrap.innerHTML = allBtn + btns;
+  }
+
+  function renderProgress8Table() {
+    const tbody = document.getElementById("sms-body-progress8");
+    if (!tbody) return;
+    const rows = readList(KEYS.progress8).filter(r => activeP8File === "ALL" || String(r.fileNo) === activeP8File);
+    tbody.innerHTML = rows.map((row) => {
+      const realIdx = readList(KEYS.progress8).findIndex(x => x.id === row.id);
+      const photoHtml = row.photo
+        ? `<a href="${row.photo}" target="_blank"><img src="${row.photo}" style="width:68px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;"></a>`
+        : "-";
+      return `<tr>
+        <td>${esc(getP8Names()[String(row.fileNo)] || row.fileNo || "")}</td>
+        <td>${esc(row.title)}</td>
+        <td>${esc(row.date)}</td>
+        <td>${esc(row.status)}</td>
+        <td>${esc(row.owner)}</td>
+        <td>${photoHtml}</td>
+        <td style="white-space:normal;max-width:260px;">${esc(row.details)}</td>
+        <td><button type="button" class="sms-ext-del" data-del-mod="progress8" data-del-id="${row.id}">Delete</button></td>
+      </tr>`;
+    }).join("");
+    renderP8Tabs();
+  }
+
+  function renderAllExtra() {
+    renderProgress8Table();
+    renderModule("staffdetails", ["name","staffId","designation","subject","phone","email","joinedDate","status"]);
+    renderModule("academicdetails", ["year","term","grade","subject","teacher","avg","notes"]);
+    renderModule("schoolassets", ["assetName","code","category","qty","condition","location","notes"]);
+  }
+
+  function hideExtraPages() {
+    document.querySelectorAll(".sms-ext-page").forEach(p => p.classList.remove("active"));
+    // Restore original app content area if we hid it
+    const appContent = document.getElementById("app") || document.getElementById("view") || document.querySelector(".content");
+    if (appContent) appContent.style.display = "";
+  }
+
+  function showExtraPage(pageKey) {
+    // Hide original app content children except extHost and topbar
+    const appContent = document.getElementById("app") || document.getElementById("view") || document.querySelector(".content");
+    if (appContent && !appContent.contains(extHost)) {
+      appContent.style.display = "none";
+    }
+    document.querySelectorAll("#nav button").forEach(b => b.classList.remove("active"));
+    const activeBtn = document.querySelector(`#nav button[data-page="${pageKey}"]`);
+    if (activeBtn) activeBtn.classList.add("active");
+    document.querySelectorAll(".sms-ext-page").forEach(p => p.classList.remove("active"));
+    const target = document.getElementById("sms-page-" + pageKey);
+    if (target) {
+      target.classList.add("active");
+    
+  const NAMES_KEY = "dhammadinna_sms_p8_names";
+  const DEFAULT_P8_NAMES = {
+    "1": "File 1 - විෂය සංවර්ධනය",
+    "2": "File 2 - භෞතික සංවර්ධනය",
+    "3": "File 3 - අධ්‍යාපන සංවර්ධනය",
+    "4": "File 4 - ශිෂ්‍ය සුබසාධනය",
+    "5": "File 5 - ක්‍රීඩා හා බාහිර",
+    "6": "File 6 - මූල්‍ය හා සම්පත්",
+    "7": "File 7 - කාර්ය මණ්ඩල සංවර්ධනය",
+    "8": "File 8 - ප්‍රජා සහභාගීත්වය"
+  };
+  function getP8Names() {
+    try { return Object.assign({}, DEFAULT_P8_NAMES, JSON.parse(localStorage.getItem(NAMES_KEY) || "{}")); }
+    catch (_) { return Object.assign({}, DEFAULT_P8_NAMES); }
+  }
+  function saveP8Names(names) {
+    localStorage.setItem(NAMES_KEY, JSON.stringify(names));
+  }
+  function syncP8SelectAndBox() {
+    const names = getP8Names();
+    const sel = document.getElementById("sms-p8-fileno");
+    if (sel) {
+      Array.from(sel.options).forEach(opt => {
+        if (names[opt.value]) opt.textContent = names[opt.value];
+      });
+    }
+    const box = document.getElementById("sms-p8-rename-box");
+    if (box) {
+      box.innerHTML = Object.keys(DEFAULT_P8_NAMES).map(k =>
+        `<label style="display:flex;flex-direction:column;font-size:12px;font-weight:600;color:#334155;gap:4px;">
+          File ${k}
+          <input type="text" data-p8-name-input="${k}" value="${esc(names[k])}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">
+        </label>`
+      ).join("") + `<div style="grid-column:1/-1;display:flex;gap:8px;">
+        <button type="button" id="sms-p8-save-names" class="sms-ext-save">Save File Names</button>
+        <button type="button" id="sms-p8-reset-names" class="sms-extra-btn">Reset Defaults</button>
+      </div>`;
+    }
+  }
+  const renameToggle = document.getElementById("sms-p8-rename-toggle");
+  if (renameToggle) {
+    renameToggle.addEventListener("click", () => {
+      const box = document.getElementById("sms-p8-rename-box");
+      if (!box) return;
+      syncP8SelectAndBox();
+      box.style.display = box.style.display === "grid" ? "none" : "grid";
+    });
+  }
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.id === "sms-p8-save-names") {
+      const next = getP8Names();
+      document.querySelectorAll("[data-p8-name-input]").forEach(inp => {
+        next[inp.getAttribute("data-p8-name-input")] = inp.value.trim() || DEFAULT_P8_NAMES[inp.getAttribute("data-p8-name-input")];
+      });
+      saveP8Names(next);
+      syncP8SelectAndBox();
+      renderProgress8Table();
+    }
+    if (e.target && e.target.id === "sms-p8-reset-names") {
+      localStorage.removeItem(NAMES_KEY);
+      syncP8SelectAndBox();
+      renderProgress8Table();
+    }
+  });
+  syncP8SelectAndBox();
+
+  renderAllExtra();
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  // Intercept sidebar clicks in capture phase so extra buttons work cleanly alongside existing nav
+  const nav = document.getElementById("nav");
+  if (nav) {
+    nav.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-page]");
+      if (!btn) return;
+      const page = btn.getAttribute("data-page");
+      if (KEYS[page]) {
+        e.preventDefault();
+        e.stopPropagation();
+        showExtraPage(page);
+      } else {
+        hideExtraPages();
+      }
+    }, true);
+  }
+
+  const p8TabsEl = document.getElementById("sms-p8-file-tabs");
+  if (p8TabsEl) {
+    p8TabsEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-p8-file]");
+      if (!btn) return;
+      activeP8File = btn.getAttribute("data-p8-file");
+      const sel = document.getElementById("sms-p8-fileno");
+      if (sel && activeP8File !== "ALL") sel.value = activeP8File;
+      renderProgress8Table();
+    });
+  }
+
+  Object.keys(KEYS).forEach(mod => {
+    const form = document.getElementById("sms-form-" + mod);
+    if (!form) return;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const obj = { id: Date.now() };
+      fd.forEach((v, k) => {
+        if (typeof v === "string") obj[k] = v.trim();
+      });
+      if (mod === "progress8") {
+        const photoInput = document.getElementById("sms-p8-photo");
+        const file = photoInput && photoInput.files && photoInput.files[0];
+        obj.photo = file ? await compressPhoto(file) : "";
+      }
+      const list = readList(KEYS[mod]);
+      list.unshift(obj);
+      writeList(KEYS[mod], list);
+      form.reset();
+      renderAllExtra();
+    });
+  });
+
+  extHost.addEventListener("click", (e) => {
+    const btn = e.target.closest(".sms-ext-del");
+    if (!btn) return;
+    const mod = btn.getAttribute("data-del-mod");
+    const delId = btn.getAttribute("data-del-id");
+    const list = readList(KEYS[mod]);
+    if (delId) {
+      const filtered = list.filter(item => String(item.id) !== String(delId));
+      writeList(KEYS[mod], filtered);
+      renderAllExtra();
+      return;
+    }
+    const idx = parseInt(btn.getAttribute("data-del-idx"), 10);
+    if (!KEYS[mod] || Number.isNaN(idx)) return;
+    list.splice(idx, 1);
+    writeList(KEYS[mod], list);
+    renderAllExtra();
+  });
+
+  renderAllExtra();
+})();
+</script>
+<script>
+(function() {
+  const EXTRA_KEYS = {
+    progress8: "dhammadinna_sms_progress8",
+    staffdetails: "dhammadinna_sms_staff_details",
+    academicdetails: "dhammadinna_sms_academic_details",
+    schoolassets: "dhammadinna_sms_school_assets"
+  };
+  const NAMES_KEY = "dhammadinna_sms_p8_names";
+  const DEFAULT_P8_NAMES = {
+    "1": "File 1 - විෂය සංවර්ධනය",
+    "2": "File 2 - භෞතික සංවර්ධනය",
+    "3": "File 3 - අධ්‍යාපන සංවර්ධනය",
+    "4": "File 4 - ශිෂ්‍ය සුබසාධනය",
+    "5": "File 5 - ක්‍රීඩා හා බාහිර",
+    "6": "File 6 - මූල්‍ය හා සම්පත්",
+    "7": "File 7 - කාර්ය මණ්ඩල සංවර්ධනය",
+    "8": "File 8 - ප්‍රජා සහභාගීත්වය"
+  };
+  let activeP8File = "ALL";
+
+  function readList(key) {
+    try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch (_) { return []; }
+  }
+  function writeList(key, list) {
+    localStorage.setItem(key, JSON.stringify(list));
+  }
+  function getP8Names() {
+    try { return Object.assign({}, DEFAULT_P8_NAMES, JSON.parse(localStorage.getItem(NAMES_KEY) || "{}")); }
+    catch (_) { return Object.assign({}, DEFAULT_P8_NAMES); }
+  }
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+  function compressPhoto(file) {
+    return new Promise((resolve) => {
+      if (!file) return resolve("");
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const maxW = 800;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.72));
+        };
+        img.onerror = () => resolve("");
+        img.src = ev.target.result;
+      };
+      reader.onerror = () => resolve("");
+      reader.readAsDataURL(file);
+    });
+  }
+
+  window.renderExtraIntoContent = function(page, c) {
+    if (!c) return;
+    if (page === "progress8") {
+      const names = getP8Names();
+      const rows = readList(EXTRA_KEYS.progress8).filter(r => activeP8File === "ALL" || String(r.fileNo) === activeP8File);
+      c.innerHTML = `
+        <div class="card" style="padding:18px;">
+          <h3 style="margin:0 0 10px 0;">📈 Progress Files (1–8) • ප්‍රගති ගොනු</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+            <button type="button" class="btn ${activeP8File==="ALL"?"primary":""}" data-p8-tab="ALL">All (1-8)</button>
+            ${Object.entries(names).map(([k, lbl]) => `<button type="button" class="btn ${activeP8File===k?"primary":""}" data-p8-tab="${k}">${esc(lbl)}</button>`).join("")}
+            <button type="button" class="btn" id="p8-rename-btn">✏️ Rename Files</button>
+          </div>
+          <div id="p8-rename-panel" style="display:none;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:12px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
+            ${Object.keys(DEFAULT_P8_NAMES).map(k => `<label style="font-size:12px;font-weight:600;">File ${k}<input type="text" data-p8-name="${k}" value="${esc(names[k])}" style="width:100%;padding:6px;margin-top:4px;"></label>`).join("")}
+            <div style="grid-column:1/-1;display:flex;gap:8px;">
+              <button type="button" class="btn primary" id="p8-save-names">Save Names</button>
+              <button type="button" class="btn" id="p8-reset-names">Reset</button>
+            </div>
+          </div>
+          <form id="extra-p8-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px;">
+            <label style="font-size:12px;font-weight:600;">File (1–8)
+              <select name="fileNo" style="width:100%;padding:7px;margin-top:4px;">
+                ${Object.entries(names).map(([k, lbl]) => `<option value="${k}" ${activeP8File===k?"selected":""}>${esc(lbl)}</option>`).join("")}
+              </select>
+            </label>
+            <label style="font-size:12px;font-weight:600;">Title <input type="text" name="title" required style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Date <input type="date" name="date" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Status
+              <select name="status" style="width:100%;padding:7px;margin-top:4px;">
+                <option>In Progress</option><option>Completed</option><option>Pending</option>
+              </select>
+            </label>
+            <label style="font-size:12px;font-weight:600;">Responsible <input type="text" name="owner" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Photo <input type="file" name="photo" accept="image/*" style="width:100%;padding:5px;margin-top:4px;"></label>
+            <label style="grid-column:1/-1;font-size:12px;font-weight:600;">Details <input type="text" name="details" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <div style="grid-column:1/-1;"><button type="submit" class="btn primary">Save Entry</button></div>
+          </form>
+          <div style="overflow-x:auto;">
+            <table class="table" style="width:100%;">
+              <thead><tr><th>File</th><th>Title</th><th>Date</th><th>Status</th><th>Responsible</th><th>Photo</th><th>Details</th><th>Action</th></tr></thead>
+              <tbody>
+                ${rows.map(r => `<tr>
+                  <td>${esc(names[String(r.fileNo)] || r.fileNo)}</td>
+                  <td>${esc(r.title)}</td><td>${esc(r.date)}</td><td>${esc(r.status)}</td><td>${esc(r.owner)}</td>
+                  <td>${r.photo ? `<a href="${r.photo}" target="_blank"><img src="${r.photo}" style="width:64px;height:44px;object-fit:cover;border-radius:4px;"></a>` : "-"}</td>
+                  <td>${esc(r.details)}</td>
+                  <td><button type="button" class="btn danger" data-del-key="progress8" data-del-id="${r.id}">Delete</button></td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+
+      c.querySelectorAll("[data-p8-tab]").forEach(btn => btn.addEventListener("click", () => {
+        activeP8File = btn.getAttribute("data-p8-tab");
+        window.renderExtraIntoContent("progress8", c);
+      }));
+      const renBtn = c.querySelector("#p8-rename-btn");
+      if (renBtn) renBtn.addEventListener("click", () => {
+        const p = c.querySelector("#p8-rename-panel");
+        if (p) p.style.display = p.style.display === "grid" ? "none" : "grid";
+      });
+      const saveNames = c.querySelector("#p8-save-names");
+      if (saveNames) saveNames.addEventListener("click", () => {
+        const next = getP8Names();
+        c.querySelectorAll("[data-p8-name]").forEach(inp => { next[inp.getAttribute("data-p8-name")] = inp.value.trim() || next[inp.getAttribute("data-p8-name")]; });
+        writeList(NAMES_KEY, next);
+        window.renderExtraIntoContent("progress8", c);
+      });
+      const resetNames = c.querySelector("#p8-reset-names");
+      if (resetNames) resetNames.addEventListener("click", () => {
+        localStorage.removeItem(NAMES_KEY);
+        window.renderExtraIntoContent("progress8", c);
+      });
+      const form = c.querySelector("#extra-p8-form");
+      if (form) form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const file = fd.get("photo");
+        const entry = {
+          id: Date.now(),
+          fileNo: String(fd.get("fileNo") || "1"),
+          title: String(fd.get("title") || "").trim(),
+          date: String(fd.get("date") || "").trim(),
+          status: String(fd.get("status") || "In Progress"),
+          owner: String(fd.get("owner") || "").trim(),
+          details: String(fd.get("details") || "").trim(),
+          photo: (file && file.size) ? await compressPhoto(file) : ""
+        };
+        const list = readList(EXTRA_KEYS.progress8);
+        list.unshift(entry);
+        writeList(EXTRA_KEYS.progress8, list);
+        window.renderExtraIntoContent("progress8", c);
+      });
+    } else if (page === "staffdetails") {
+      const rows = readList(EXTRA_KEYS.staffdetails);
+      c.innerHTML = `
+        <div class="card" style="padding:18px;">
+          <h3 style="margin:0 0 12px 0;">👤 Staff Details</h3>
+          <form id="extra-staff-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px;">
+            <label style="font-size:12px;font-weight:600;">Name <input type="text" name="name" required style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">NIC / ID <input type="text" name="staffId" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Designation <input type="text" name="designation" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Subject / Role <input type="text" name="subject" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Phone <input type="text" name="phone" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Status <select name="status" style="width:100%;padding:7px;margin-top:4px;"><option>Active</option><option>Transferred</option><option>Retired</option><option>On Leave</option></select></label>
+            <div style="grid-column:1/-1;"><button type="submit" class="btn primary">Save Staff</button></div>
+          </form>
+          <div style="overflow-x:auto;">
+            <table class="table" style="width:100%;">
+              <thead><tr><th>Name</th><th>NIC/ID</th><th>Designation</th><th>Subject/Role</th><th>Phone</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>${rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.staffId)}</td><td>${esc(r.designation)}</td><td>${esc(r.subject)}</td><td>${esc(r.phone)}</td><td>${esc(r.status)}</td><td><button type="button" class="btn danger" data-del-key="staffdetails" data-del-id="${r.id}">Delete</button></td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+        </div>`;
+      c.querySelector("#extra-staff-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const list = readList(EXTRA_KEYS.staffdetails);
+        list.unshift({ id: Date.now(), name: fd.get("name"), staffId: fd.get("staffId"), designation: fd.get("designation"), subject: fd.get("subject"), phone: fd.get("phone"), status: fd.get("status") });
+        writeList(EXTRA_KEYS.staffdetails, list);
+        window.renderExtraIntoContent("staffdetails", c);
+      });
+    } else if (page === "academicdetails") {
+      const rows = readList(EXTRA_KEYS.academicdetails);
+      c.innerHTML = `
+        <div class="card" style="padding:18px;">
+          <h3 style="margin:0 0 12px 0;">📘 Academic Details</h3>
+          <form id="extra-acad-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px;">
+            <label style="font-size:12px;font-weight:600;">Year <input type="text" name="year" required style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Term / Exam <input type="text" name="term" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Grade <input type="text" name="grade" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Subject <input type="text" name="subject" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Pass % / Avg <input type="text" name="avg" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Notes <input type="text" name="notes" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <div style="grid-column:1/-1;"><button type="submit" class="btn primary">Save Academic Record</button></div>
+          </form>
+          <div style="overflow-x:auto;">
+            <table class="table" style="width:100%;">
+              <thead><tr><th>Year</th><th>Term/Exam</th><th>Grade</th><th>Subject</th><th>Pass%/Avg</th><th>Notes</th><th>Action</th></tr></thead>
+              <tbody>${rows.map(r => `<tr><td>${esc(r.year)}</td><td>${esc(r.term)}</td><td>${esc(r.grade)}</td><td>${esc(r.subject)}</td><td>${esc(r.avg)}</td><td>${esc(r.notes)}</td><td><button type="button" class="btn danger" data-del-key="academicdetails" data-del-id="${r.id}">Delete</button></td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+        </div>`;
+      c.querySelector("#extra-acad-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const list = readList(EXTRA_KEYS.academicdetails);
+        list.unshift({ id: Date.now(), year: fd.get("year"), term: fd.get("term"), grade: fd.get("grade"), subject: fd.get("subject"), avg: fd.get("avg"), notes: fd.get("notes") });
+        writeList(EXTRA_KEYS.academicdetails, list);
+        window.renderExtraIntoContent("academicdetails", c);
+      });
+    } else if (page === "schoolassets") {
+      const rows = readList(EXTRA_KEYS.schoolassets);
+      c.innerHTML = `
+        <div class="card" style="padding:18px;">
+          <h3 style="margin:0 0 12px 0;">🏢 School Assets</h3>
+          <form id="extra-asset-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px;">
+            <label style="font-size:12px;font-weight:600;">Asset Name <input type="text" name="assetName" required style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Code <input type="text" name="code" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Category <input type="text" name="category" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Qty <input type="number" name="qty" min="1" value="1" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <label style="font-size:12px;font-weight:600;">Condition <select name="condition" style="width:100%;padding:7px;margin-top:4px;"><option>Good</option><option>Needs Repair</option><option>Damaged</option><option>Disposed</option></select></label>
+            <label style="font-size:12px;font-weight:600;">Location <input type="text" name="location" style="width:100%;padding:7px;margin-top:4px;"></label>
+            <div style="grid-column:1/-1;"><button type="submit" class="btn primary">Save Asset</button></div>
+          </form>
+          <div style="overflow-x:auto;">
+            <table class="table" style="width:100%;">
+              <thead><tr><th>Asset</th><th>Code</th><th>Category</th><th>Qty</th><th>Condition</th><th>Location</th><th>Action</th></tr></thead>
+              <tbody>${rows.map(r => `<tr><td>${esc(r.assetName)}</td><td>${esc(r.code)}</td><td>${esc(r.category)}</td><td>${esc(r.qty)}</td><td>${esc(r.condition)}</td><td>${esc(r.location)}</td><td><button type="button" class="btn danger" data-del-key="schoolassets" data-del-id="${r.id}">Delete</button></td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+        </div>`;
+      c.querySelector("#extra-asset-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const list = readList(EXTRA_KEYS.schoolassets);
+        list.unshift({ id: Date.now(), assetName: fd.get("assetName"), code: fd.get("code"), category: fd.get("category"), qty: fd.get("qty"), condition: fd.get("condition"), location: fd.get("location") });
+        writeList(EXTRA_KEYS.schoolassets, list);
+        window.renderExtraIntoContent("schoolassets", c);
+      });
+    }
+
+    c.querySelectorAll("[data-del-key]").forEach(btn => btn.addEventListener("click", () => {
+      const k = btn.getAttribute("data-del-key");
+      const id = String(btn.getAttribute("data-del-id"));
+      const list = readList(EXTRA_KEYS[k]).filter(item => String(item.id) !== id);
+      writeList(EXTRA_KEYS[k], list);
+      window.renderExtraIntoContent(page, c);
+    }));
+  };
+})();
+</script>
+<script>
+(function(){
+  const EXTRA = ['progress8','staffdetails','academicdetails','schoolassets'];
+  function openExtraTab(page){
+    try {
+      document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+      const sb = document.getElementById('sidebar');
+      if (sb) sb.classList.remove('open');
+      const titles = {
+        progress8: 'Progress Files (1-8)',
+        staffdetails: 'Staff Details',
+        academicdetails: 'Academic Details',
+        schoolassets: 'School Assets'
+      };
+      const pt = document.getElementById('pageTitle');
+      const cr = document.getElementById('crumb');
+      if (pt) pt.textContent = titles[page] || page;
+      if (cr) cr.textContent = titles[page] || page;
+      const c = document.getElementById('content') || document.querySelector('.content, main');
+      if (c && typeof window.renderExtraIntoContent === 'function') {
+        window.renderExtraIntoContent(page, c);
+      }
+    } catch (err) {
+      console.error('openExtraTab error:', err);
+    }
+  }
+  document.addEventListener('click', function(e){
+    const btn = e.target && e.target.closest ? e.target.closest('#nav button[data-page]') : null;
+    if (!btn) return;
+    const page = btn.dataset.page;
+    if (EXTRA.includes(page)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      openExtraTab(page);
+    }
+  }, true);
+})();
 </script>
 </body></html>
