@@ -1304,5 +1304,22 @@ localStorage.setItem = function(key, value) {
     window.HybridSchoolSync.saveKey(key, value);
   }
 };
+
+<script>
+  document.addEventListener('contextmenu', e => e.preventDefault());
+
+  document.addEventListener('keydown', function(e) {
+    if (
+      e.key === 'F12' ||
+      (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.key.toUpperCase())) ||
+      (e.ctrlKey && ['U', 'S'].includes(e.key.toUpperCase()))
+    ) {
+      e.preventDefault();
+    }
+  });
+</script>
+
+
+  
 </script>
 </body></html>
