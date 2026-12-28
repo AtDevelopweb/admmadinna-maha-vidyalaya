@@ -727,6 +727,146 @@ async function attendancePage(c){
     </div>
     <div id="attReportArea"></div>
   </div>
+<div id="tab-progressReport" class="hidden">
+  <div class="topbar">
+    <div>
+      <div class="crumb">Academic / Reports</div>
+      <h1>ශිෂ්‍ය ප්‍රගති වාර්තා පොත (Student Progress Report Book)</h1>
+    </div>
+    <div class="actions">
+      <button class="btn-primary btn-add" onclick="openPRModal()">+ නව වාර්තාවක් එක් කරන්න</button>
+    </div>
+  </div>
+
+  <!-- Search & Filter Bar -->
+  <div class="panel">
+    <div class="searchrow">
+      <div class="search">
+        <input type="text" id="prSearch" placeholder="ශිෂ්‍ය නම හෝ Admission අංකය අනුව සොයන්න..." oninput="renderPRTable()">
+      </div>
+      <select id="prFilterGrade" onchange="renderPRTable()" style="padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#f8fafd">
+        <option value="">සියලුම ශ්‍රේණි (1-13)</option>
+        <option value="1">1 ශ්‍රේණිය</option><option value="2">2 ශ්‍රේණිය</option>
+        <option value="3">3 ශ්‍රේණිය</option><option value="4">4 ශ්‍රේණිය</option>
+        <option value="5">5 ශ්‍රේණිය</option><option value="6">6 ශ්‍රේණිය</option>
+        <option value="7">7 ශ්‍රේණිය</option><option value="8">8 ශ්‍රේණිය</option>
+        <option value="9">9 ශ්‍රේණිය</option><option value="10">10 ශ්‍රේණිය</option>
+        <option value="11">11 ශ්‍රේණිය</option><option value="12">12 ශ්‍රේණිය</option>
+        <option value="13">13 ශ්‍රේණිය</option>
+      </select>
+      <select id="prFilterTerm" onchange="renderPRTable()" style="padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#f8fafd">
+        <option value="">සියලුම වාර</option>
+        <option value="Term 1">Term 1</option>
+        <option value="Term 2">Term 2</option>
+        <option value="Term 3">Term 3</option>
+      </select>
+    </div>
+
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Admission No</th>
+            <th>ශිෂ්‍ය නම</th>
+            <th>ශ්‍රේණිය</th>
+            <th>වර්ෂය / විභාගය</th>
+            <th>වාරය</th>
+            <th>මුළු ලකුණු (Full)</th>
+            <th>සාමාන්‍යය / Grade</th>
+            <th>ස්ථානය</th>
+            <th>ක්‍රියා (Actions)</th>
+          </tr>
+        </thead>
+        <tbody id="prTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add / Edit Progress Report Modal -->
+<div class="modalback" id="prModal">
+  <div class="modal" style="width:min(820px, 100%)">
+    <div class="modalhead">
+      <div class="modalhead-title">
+        <div class="modalhead-ico">📊</div>
+        <div>
+          <h2 id="prModalTitle">නව ප්‍රගති වාර්තාවක් එක් කරන්න</h2>
+          <small>ලකුණු ඇතුළත් කළ පසු මුළු ලකුණු සහ Grade ස්වයංක්‍රීයව ගණනය වේ</small>
+        </div>
+      </div>
+      <button class="x" onclick="closePRModal()">✕</button>
+    </div>
+    <div class="modal-scroll">
+      <input type="hidden" id="prId">
+      <div class="formgrid">
+        <div class="field">
+          <label>Admission Number *</label>
+          <input type="text" id="prAdmNo" placeholder="උදා: ADM-1024">
+        </div>
+        <div class="field">
+          <label>ශිෂ්‍ය නම (Student Name) *</label>
+          <input type="text" id="prName" placeholder="ශිෂ්‍යයාගේ සම්පූර්ණ නම">
+        </div>
+        <div class="field">
+          <label>ශ්‍රේණිය (Grade 1-13) *</label>
+          <select id="prGrade">
+            <option value="1">1 ශ්‍රේණිය</option><option value="2">2 ශ්‍රේණිය</option>
+            <option value="3">3 ශ්‍රේණිය</option><option value="4">4 ශ්‍රේණිය</option>
+            <option value="5">5 ශ්‍රේණිය</option><option value="6">6 ශ්‍රේණිය</option>
+            <option value="7">7 ශ්‍රේණිය</option><option value="8">8 ශ්‍රේණිය</option>
+            <option value="9">9 ශ්‍රේණිය</option><option value="10">10 ශ්‍රේණිය</option>
+            <option value="11">11 ශ්‍රේණිය</option><option value="12">12 ශ්‍රේණිය</option>
+            <option value="13">13 ශ්‍රේණිය</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>අධ්‍යයන වර්ෂය (Academic Year) *</label>
+          <input type="number" id="prYear" value="2026">
+        </div>
+        <div class="field">
+          <label>විභාගයේ නම (Exam Name) *</label>
+          <input type="text" id="prExamName" placeholder="උදා: වාර විභාගය">
+        </div>
+        <div class="field">
+          <label>වාරය (Term) *</label>
+          <select id="prTerm">
+            <option value="Term 1">Term 1</option>
+            <option value="Term 2">Term 2</option>
+            <option value="Term 3">Term 3</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>පන්තියේ ස්ථානය (Class Position)</label>
+          <input type="number" id="prPosition" placeholder="උදා: 1">
+        </div>
+        <div class="field">
+          <label>මුළු ලකුණු & Grade (ස්වයංක්‍රීය)</label>
+          <input type="text" id="prSummaryPreview" readonly style="background:#eef2f7;font-weight:700">
+        </div>
+      </div>
+
+      <div class="section-sub" style="justify-content:space-between">
+        <span>📚 විෂය අනුව ලකුණු (Subject-wise Marks)</span>
+        <button type="button" class="btn-soft" style="padding:6px 12px;font-size:12px" onclick="addSubjectRow()">+ විෂයක් එක් කරන්න</button>
+      </div>
+      <div id="prSubjectsContainer"></div>
+
+      <div class="field full" style="margin-top:14px">
+        <label>ගුරු සටහන් (Teacher Remarks)</label>
+        <textarea id="prRemarks" rows="3" placeholder="ශිෂ්‍යයාගේ ප්‍රගතිය පිළිබඳ ගුරු සටහන..."></textarea>
+      </div>
+    </div>
+    <div class="modalfoot">
+      <button class="btn-plain" onclick="closePRModal()">අවලංගු කරන්න</button>
+      <button class="btn-primary" onclick="savePRRecord()">දත්ත Save කරන්න</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden Print Area -->
+<div id="printReportArea" class="hidden"></div>
+
+
 
   <div class="panel">
     <div class="panel-head">
