@@ -3102,7 +3102,8 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
       btn=document.createElement('button');
       btn.id='printAllTabsBtn';
       btn.type='button';
-     
+      btn.textContent='🖨️ Print This Tab';
+      btn.style.cssText='margin:8px 0 0 12px;padding:9px 15px;border:0;border-radius:10px;background:#2864d7;color:#fff;font-weight:700;font-size:12px;vertical-align:middle;cursor:pointer;box-shadow:0 3px 8px rgba(40,100,215,.2)';
       title.insertAdjacentElement('afterend',btn);
       btn.addEventListener('click',function(){
         var header=document.getElementById('printSchoolHeader');
