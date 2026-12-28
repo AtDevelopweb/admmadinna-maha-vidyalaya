@@ -219,6 +219,30 @@ tr:last-child td{border-bottom:0}
 .mobilemenu{display:none}
 @media(max-width:950px){.sidebar{width:220px}.main{margin-left:220px;width:calc(100% - 220px);padding:20px}.cards{grid-template-columns:repeat(2,1fr)}.att-controls{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.sidebar{transform:translateX(-100%);transition:.2s;width:255px}.sidebar.open{transform:translateX(0)}.main{margin:0;width:100%;padding:16px}.mobilemenu{display:inline-block}.topbar{align-items:flex-start}.topbar h1{font-size:20px}.actions .status{display:none}.grid2{grid-template-columns:1fr}.quick{grid-template-columns:repeat(2,1fr)}.formgrid,.profile-grid,.att-controls{grid-template-columns:1fr}.profile-stats{grid-template-columns:repeat(2,1fr)}.field.full{grid-column:auto}.cards{gap:10px}.stat{padding:14px}.stat strong{font-size:25px}}
+
+/* Progress Report Book Styles */
+.pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.pr-subject-row { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; align-items: center; margin-bottom: 8px; }
+.pr-subject-row input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.pr-grade-badge { font-weight: 800; padding: 4px 10px; border-radius: 8px; font-size: 12px; display: inline-block; }
+.grade-A { background: #e6f7ef; color: #16845b; }
+.grade-B { background: #eaf2ff; color: #2864d7; }
+.grade-C { background: #fef3c7; color: #d97706; }
+.grade-S { background: #f3e8ff; color: #7c3aed; }
+.grade-W { background: #fff0f1; color: #c63f50; }
+
+/* Print Layout for Progress Report */
+@media print {
+  body * { visibility: hidden; }
+  #printReportArea, #printReportArea * { visibility: visible; }
+  #printReportArea {
+    position: absolute; left: 0; top: 0; width: 100%;
+    background: #fff; padding: 20px; border: 2px solid #142b4a;
+  }
+  .no-print { display: none !important; }
+}
+
+
 </style></head>
 <body>
 
