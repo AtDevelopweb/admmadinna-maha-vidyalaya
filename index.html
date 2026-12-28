@@ -2659,5 +2659,237 @@ async function saveBulkResults(){
     toast(t(`Saved ${toSave.length} subject results successfully!`, `විෂයයන් ${toSave.length} ක ප්‍රතිඵල සාර්ථකව සුරැකුණා!`));
   }
 }
+
+
+
+  // ===== Student Progress Report Book Module =====
+const PR_STORAGE_KEY = 'school_progress_reports_v1';
+let prRecords = JSON.parse(localStorage.getItem(PR_STORAGE_KEY) || '[]');
+
+// Grade Calculation (A/B/C/S/W)
+function calcGrade(mark) {
+  mark = Number(mark) || 0;
+  if (mark >= 75) return 'A';
+  if (mark >= 65) return 'B';
+  if (mark >= 50) return 'C';
+  if (mark >= 35) return 'S';
+  return 'W';
+}
+
+function openPRModal(id = null) {
+  document.getElementById('prModal').classList.add('show');
+  const container = document.getElementById('prSubjectsContainer');
+  container.innerHTML = '';
+
+  if (id) {
+    const rec = prRecords.find(r => r.id === id);
+    if (!rec) return;
+    document.getElementById('prModalTitle').textContent = 'ප්‍රගති වාර්තාව සංස්කරණය කරන්න';
+    document.getElementById('prId').value = rec.id;
+    document.getElementById('prAdmNo').value = rec.admNo;
+    document.getElementById('prName').value = rec.name;
+    document.getElementById('prGrade').value = rec.grade;
+    document.getElementById('prYear').value = rec.year;
+    document.getElementById('prExamName').value = rec.examName;
+    document.getElementById('prTerm').value = rec.term;
+    document.getElementById('prPosition').value = rec.position || '';
+    document.getElementById('prRemarks').value = rec.remarks || '';
+    rec.subjects.forEach(s => addSubjectRow(s.subject, s.mark));
+  } else {
+    document.getElementById('prModalTitle').textContent = 'නව ප්‍රගති වාර්තාවක් එක් කරන්න';
+    document.getElementById('prId').value = '';
+    document.getElementById('prAdmNo').value = '';
+    document.getElementById('prName').value = '';
+    document.getElementById('prPosition').value = '';
+    document.getElementById('prRemarks').value = '';
+    document.getElementById('prExamName').value = 'වාර විභාගය';
+    // Default 5 subjects
+    ['සිංහල', 'ගණිතය', 'විද්‍යාව', 'ඉංග්‍රීසි', 'ඉතිහාසය'].forEach(sub => addSubjectRow(sub, ''));
+  }
+  updatePRPreview();
+}
+
+function closePRModal() {
+  document.getElementById('prModal').classList.remove('show');
+}
+
+function addSubjectRow(subName = '', mark = '') {
+  const container = document.getElementById('prSubjectsContainer');
+  const div = document.createElement('div');
+  div.className = 'pr-subject-row';
+  const grade = mark !== '' ? calcGrade(mark) : '-';
+  div.innerHTML = `
+    <input type="text" class="pr-sub-name" placeholder="විෂය නම" value="${subName}">
+    <input type="number" class="pr-sub-mark" placeholder="ලකුණු (0-100)" min="0" max="100" value="${mark}" oninput="updateRowGrade(this)">
+    <span class="pr-grade-badge grade-${grade}">${grade}</span>
+    <button type="button" class="btn-danger" style="padding:6px 10px" onclick="this.parentElement.remove(); updatePRPreview()">✕</button>
+  `;
+  container.appendChild(div);
+}
+
+function updateRowGrade(input) {
+  const grade = input.value !== '' ? calcGrade(input.value) : '-';
+  const badge = input.nextElementSibling;
+  badge.textContent = grade;
+  badge.className = `pr-grade-badge grade-${grade}`;
+  updatePRPreview();
+}
+
+function updatePRPreview() {
+  const marks = [...document.querySelectorAll('.pr-sub-mark')].map(i => Number(i.value) || 0);
+  const total = marks.reduce((a, b) => a + b, 0);
+  const avg = marks.length ? (total / marks.length).toFixed(1) : 0;
+  const g = calcGrade(avg);
+  document.getElementById('prSummaryPreview').value = `Full Marks: ${total} | Avg: ${avg}% | Grade: ${g}`;
+}
+
+function savePRRecord() {
+  const admNo = document.getElementById('prAdmNo').value.trim();
+  const name = document.getElementById('prName').value.trim();
+  if (!admNo || !name) {
+    alert('කරුණාකර Admission Number සහ ශිෂ්‍ය නම ඇතුළත් කරන්න.');
+    return;
+  }
+
+  const subjects = [];
+  let total = 0;
+  document.querySelectorAll('.pr-subject-row').forEach(row => {
+    const subject = row.querySelector('.pr-sub-name').value.trim();
+    const mark = Number(row.querySelector('.pr-sub-mark').value) || 0;
+    if (subject) {
+      subjects.push({ subject, mark, grade: calcGrade(mark) });
+      total += mark;
+    }
+  });
+
+  const avg = subjects.length ? (total / subjects.length).toFixed(1) : 0;
+  const record = {
+    id: document.getElementById('prId').value || 'PR-' + Date.now(),
+    admNo,
+    name,
+    grade: document.getElementById('prGrade').value,
+    year: document.getElementById('prYear').value,
+    examName: document.getElementById('prExamName').value.trim(),
+    term: document.getElementById('prTerm').value,
+    position: document.getElementById('prPosition').value,
+    remarks: document.getElementById('prRemarks').value.trim(),
+    subjects,
+    fullMarks: total,
+    average: avg,
+    overallGrade: calcGrade(avg)
+  };
+
+  const existingIdx = prRecords.findIndex(r => r.id === record.id);
+  if (existingIdx >= 0) prRecords[existingIdx] = record;
+  else prRecords.unshift(record);
+
+  localStorage.setItem(PR_STORAGE_KEY, JSON.stringify(prRecords));
+  closePRModal();
+  renderPRTable();
+}
+
+function deletePRRecord(id) {
+  if (!confirm('මෙම ප්‍රගති වාර්තාව මකා දැමීමට අවශ්‍යද?')) return;
+  prRecords = prRecords.filter(r => r.id !== id);
+  localStorage.setItem(PR_STORAGE_KEY, JSON.stringify(prRecords));
+  renderPRTable();
+}
+
+function renderPRTable() {
+  const q = (document.getElementById('prSearch')?.value || '').toLowerCase();
+  const gFilter = document.getElementById('prFilterGrade')?.value || '';
+  const tFilter = document.getElementById('prFilterTerm')?.value || '';
+  const tbody = document.getElementById('prTableBody');
+  if (!tbody) return;
+
+  const filtered = prRecords.filter(r => {
+    const matchQ = r.name.toLowerCase().includes(q) || r.admNo.toLowerCase().includes(q);
+    const matchG = !gFilter || r.grade === gFilter;
+    const matchT = !tFilter || r.term === tFilter;
+    return matchQ && matchG && matchT;
+  });
+
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="9" class="empty">ප්‍රගති වාර්තා හමු නොවීය.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(r => `
+    <tr>
+      <td><strong>${r.admNo}</strong></td>
+      <td>${r.name}</td>
+      <td><span class="tag">${r.grade} ශ්‍රේණිය</span></td>
+      <td>${r.year} - ${r.examName}</td>
+      <td>${r.term}</td>
+      <td><strong>${r.fullMarks}</strong></td>
+      <td>${r.average}% <span class="pr-grade-badge grade-${r.overallGrade}">${r.overallGrade}</span></td>
+      <td>${r.position ? '#' + r.position : '-'}</td>
+      <td>
+        <div style="display:flex;gap:6px">
+          <button class="btn-soft" style="padding:6px 10px" onclick="printPRRecord('${r.id}')">🖨️ Print</button>
+          <button class="btn-plain btn-edit" style="padding:6px 10px" onclick="openPRModal('${r.id}')">✎</button>
+          <button class="btn-danger btn-del" style="padding:6px 10px" onclick="deletePRRecord('${r.id}')">🗑</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function printPRRecord(id) {
+  const r = prRecords.find(x => x.id === id);
+  if (!r) return;
+  const printArea = document.getElementById('printReportArea');
+  printArea.classList.remove('hidden');
+  printArea.innerHTML = `
+    <div style="text-align:center;border-bottom:2px solid #142b4a;padding-bottom:12px;margin-bottom:16px">
+      <h2 style="margin:0;color:#142b4a">අ/ධම්මදින්න ම.වි. - ශිෂ්‍ය ප්‍රගති වාර්තාව</h2>
+      <p style="margin:4px 0 0;color:#555">${r.year} - ${r.examName} (${r.term})</p>
+    </div>
+    <table style="width:100%;margin-bottom:16px;border-collapse:collapse">
+      <tr>
+        <td style="padding:6px"><b>ශිෂ්‍ය නම:</b> ${r.name}</td>
+        <td style="padding:6px"><b>Admission No:</b> ${r.admNo}</td>
+      </tr>
+      <tr>
+        <td style="padding:6px"><b>ශ්‍රේණිය:</b> ${r.grade} ශ්‍රේණිය</td>
+        <td style="padding:6px"><b>පන්තියේ ස්ථානය:</b> ${r.position || '-'}</td>
+      </tr>
+    </table>
+    <table style="width:100%;border-collapse:collapse;margin-bottom:16px" border="1">
+      <thead style="background:#f1f5f9">
+        <tr><th style="padding:8px;text-align:left">විෂය</th><th style="padding:8px">ලකුණු</th><th style="padding:8px">Grade</th></tr>
+      </thead>
+      <tbody>
+        ${r.subjects.map(s => `
+          <tr>
+            <td style="padding:8px">${s.subject}</td>
+            <td style="padding:8px;text-align:center">${s.mark}</td>
+            <td style="padding:8px;text-align:center"><b>${s.grade}</b></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+    <div style="display:flex;justify-content:space-between;background:#f8fafc;padding:12px;border:1px solid #cbd5e1;margin-bottom:16px">
+      <span><b>Full Marks:</b> ${r.fullMarks}</span>
+      <span><b>Average:</b> ${r.average}%</span>
+      <span><b>Result Grade:</b> ${r.overallGrade}</span>
+    </div>
+    <div style="margin-bottom:30px">
+      <b>ගුරු සටහන් (Teacher Remarks):</b>
+      <p style="margin:6px 0 0;border:1px dashed #cbd5e1;padding:10px;min-height:40px">${r.remarks || 'සටහන් නොමැත.'}</p>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:40px">
+      <span>...............................<br>පන්තිභාර ගුරු</span>
+      <span>...............................<br>විදුහල්පති</span>
+      <span>...............................<br>දෙමාපිය</span>
+    </div>
+  `;
+  window.print();
+  setTimeout(() => printArea.classList.add('hidden'), 500);
+}
+
+// Initial render
+document.addEventListener('DOMContentLoaded', renderPRTable);
+
 </script>
 </body></html>
