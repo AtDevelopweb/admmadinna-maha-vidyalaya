@@ -231,32 +231,64 @@ tr:last-child td{border-bottom:0}
 .grade-S { background: #f3e8ff; color: #7c3aed; }
 .grade-W { background: #fff0f1; color: #c63f50; }
 
-/* Print Layout for Progress Report */
+/* Universal, clean A4 printing for every sidebar module */
 @media print {
-  body * { visibility: hidden; }
-  #printReportArea, #printReportArea * { visibility: visible; }
-  #printReportArea {
-    position: absolute; left: 0; top: 0; width: 100%;
-    background: #fff; padding: 20px; border: 2px solid #142b4a;
-  }
-  .no-print { display: none !important; }
-}
-
-
-
-/* Print support for every school-system tab */
-@media print {
-  @page { size: A4; margin: 12mm; }
-  body { background:#fff !important; color:#000 !important; }
-  #sidebar, .sidebar, header, .topbar, #topbar, #loginOverlay,
-  #printAllTabsBtn, button, .no-print { display:none !important; }
-  main, #content, .content, .main { display:block !important; width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; }
+  @page { size: A4 portrait; margin: 10mm 11mm 12mm; }
+  html, body { width:100% !important; min-height:0 !important; background:#fff !important; color:#17243a !important; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+  body * { visibility:visible !important; }
+  #sidebar, .sidebar, .topbar, #topbar, #loginOverlay, #modalback,
+  #printAllTabsBtn, .no-print, button, .toolbar button, .actions { display:none !important; }
+  .main { display:block !important; position:static !important; width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; }
+  #content { display:block !important; width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; overflow:visible !important; }
   .hidden { display:none !important; }
-  .panel, .card, .sms-ext-page { box-shadow:none !important; break-inside:avoid; }
-  table { width:100% !important; border-collapse:collapse !important; }
-  tr { break-inside:avoid; }
-  input, select, textarea { border:0 !important; background:transparent !important; }
+  .print-school-header { display:flex !important; align-items:center !important; justify-content:center !important; text-align:center !important; gap:13px !important; padding:0 0 10px !important; margin:0 0 14px !important; border-bottom:3px solid #142b4a !important; }
+  .print-school-header img { width:66px !important; height:66px !important; object-fit:contain !important; }
+  .print-school-header > div { text-align:center !important; }
+  .print-school-header h2 { font-size:18pt !important; margin:0 0 3px !important; color:#142b4a !important; }
+  .print-school-header p { margin:0 !important; font-size:9pt !important; color:#52647c !important; }
+  h1,h2,h3,h4 { break-after:avoid !important; color:#142b4a !important; }
+  .panel,.card,.stat,.box,.sms-ext-page { box-shadow:none !important; break-inside:avoid-page; }
+  table { width:100% !important; max-width:100% !important; border-collapse:collapse !important; font-size:9pt !important; }
+  th,td { border:1px solid #cbd5e1 !important; padding:5px 6px !important; color:#17243a !important; }
+  th { background:#eaf2ff !important; font-weight:700 !important; }
+  tr { break-inside:avoid !important; }
+  input,select,textarea { color:#17243a !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+  img { max-width:100% !important; }
 }
+@media screen { .print-school-header { display:none; } }
+/* Sinhala / English school calendar */
+.school-calendar{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0;box-shadow:0 5px 18px rgba(24,45,75,.05)}
+.school-calendar.compact{margin:0}.school-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.school-calendar-head h2{font-size:17px;margin:0;color:var(--navy)}.school-calendar-nav{display:flex;gap:6px}
+.school-calendar-nav button{border:1px solid var(--line);background:#f5f8fc;color:var(--navy);border-radius:8px;padding:6px 10px;cursor:pointer}
+.school-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.school-calendar-week{font-size:11px;text-align:center;font-weight:700;color:#64748b;padding:6px 1px}
+.school-calendar-day{min-height:48px;border:1px solid #e2e8f0;border-radius:9px;background:#fff;color:#20314b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:5px 2px}
+.school-calendar-day:hover{border-color:#5288d8;background:#f2f7ff}.school-calendar-day.today{border:2px solid #2864d7;background:#eff6ff;font-weight:800}
+.school-calendar-day.has-note:after{content:'';width:5px;height:5px;background:#e18a26;border-radius:50%}.school-calendar-day.empty{visibility:hidden}
+.school-calendar-day small{font-size:9px;color:#b66a13}.school-calendar-note{margin-top:12px;border-radius:10px;background:#f4f7fb;padding:10px 12px;font-size:12px;color:#41536c}
+.school-calendar-note strong{color:#142b4a}.school-calendar.compact .school-calendar-day{min-height:34px;font-size:12px}.school-calendar.compact .school-calendar-day small{display:none}
+@media(max-width:650px){.school-calendar{padding:11px}.school-calendar-day{min-height:39px}}
+
+/* Custom calendar note window */
+.school-note-overlay{position:fixed;inset:0;z-index:99999;background:rgba(12,24,42,.58);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(3px)}
+.school-note-dialog{width:min(480px,100%);background:#fff;border:1px solid #dce5f0;border-radius:18px;padding:22px;box-shadow:0 22px 70px rgba(8,22,45,.28);color:#17243a;animation:schoolNotePop .16s ease-out}
+@keyframes schoolNotePop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.school-note-dialog-head{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.school-note-icon{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;background:#edf4ff;font-size:22px}
+.school-note-dialog-head h3{margin:0 0 3px;font-size:19px;color:#142b4a}
+.school-note-dialog-head p{margin:0;color:#718096;font-size:12px}
+.school-note-close{margin-left:auto;border:0;background:#f1f5f9;border-radius:9px;width:34px;height:34px;font-size:23px;line-height:1;cursor:pointer;color:#53657c}
+.school-note-dialog label{display:block;font-size:13px;font-weight:700;margin-bottom:8px;color:#34465f}
+.school-note-dialog textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:125px;padding:12px 13px;border:1px solid #cbd7e5;border-radius:11px;background:#fbfdff;color:#17243a;font:inherit;font-size:14px;outline:none}
+.school-note-dialog textarea:focus{border-color:#3976d2;box-shadow:0 0 0 3px rgba(57,118,210,.13)}
+.school-note-dialog-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:17px;flex-wrap:wrap}
+.school-note-dialog-actions button{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
+.school-note-cancel{background:#edf1f6;color:#41536c}
+.school-note-delete{background:#fff0f0;color:#b42332}
+.school-note-save{background:#2864d7;color:#fff}
+.school-note-dialog-actions button[hidden]{display:none}
+@media(max-width:480px){.school-note-dialog{padding:17px;border-radius:15px}.school-note-dialog-actions{justify-content:stretch}.school-note-dialog-actions button{flex:1}}
 </style></head>
 <body>
 
@@ -298,6 +330,7 @@ tr:last-child td{border-bottom:0}
  <div class="navlabel" data-en="MAIN MENU" data-si="ප්‍රධාන මෙනුව">MAIN MENU</div>
  <nav class="nav" id="nav">
   <button class="active" data-page="dashboard"><span class="ico">▦</span><span data-en="Dashboard" data-si="ප්‍රධාන පුවරුව">Dashboard</span></button>
+  <button data-page="calendar"><span class="ico">📅</span><span data-en="School Calendar" data-si="පාසල් දින දර්ශනය">School Calendar</span></button>
   <button data-page="lookup"><span class="ico">🔎</span><span data-en="Student Profile" data-si="සිසු තොරතුරු සෙවුම">Student Profile</span></button>
   <button data-page="students"><span class="ico">🎓</span><span data-en="Students" data-si="සිසුන්">Students</span></button>
   <button data-page="teachers"><span class="ico">👩‍🏫</span><span data-en="Teachers" data-si="ගුරුවරුන්">Teachers</span></button>
@@ -379,6 +412,7 @@ const stores=['students','teachers','classes','subjects','attendance','exams','r
 const storeIcons={students:'🎓',teachers:'👩‍🏫',classes:'🏫',subjects:'📚',attendance:'☑',exams:'📝',results:'📊',timetable:'🗓',notices:'📢'};
 const labels={
   dashboard:['Dashboard','ප්‍රධාන පුවරුව'],
+  calendar:['School Calendar','පාසල් දින දර්ශනය'],
   lookup:['Student Profile Lookup','සිසු තොරතුරු සෙවුම'],
   students:['Students','සිසුන්'],
   teachers:['Teachers','ගුරුවරුන්'],
@@ -401,10 +435,10 @@ function getPins(){
   catch { return { ...DEFAULT_PINS }; }
 }
 const ROLE_META = {
-  student: { en: 'Student / Parents (View Only)', si: 'ශිෂ්‍ය / දෙමාපියන් (බැලීමට පමණි)', icon: '🎓', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'], readOnly: true },
-  teacher: { en: 'Teacher', si: 'ගුරුවරයා', icon: '👩‍🏫', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices','progressReport'] },
-  principal: { en: 'Principal', si: 'විදුහල්පති', icon: '🧑‍💼', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','progressReport'] },
-  admin: { en: 'Admin (Owner)', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings','progressReport'] }
+  student: { en: 'Student / Parents (View Only)', si: 'ශිෂ්‍ය / දෙමාපියන් (බැලීමට පමණි)', icon: '🎓', allowed: ['dashboard','calendar','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'], readOnly: true },
+  teacher: { en: 'Teacher', si: 'ගුරුවරයා', icon: '👩‍🏫', allowed: ['dashboard','calendar','lookup','students','classes','subjects','attendance','exams','results','timetable','notices','progressReport'] },
+  principal: { en: 'Principal', si: 'විදුහල්පති', icon: '🧑‍💼', allowed: ['dashboard','calendar','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','progressReport'] },
+  admin: { en: 'Admin (Owner)', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','calendar','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings','progressReport'] }
 };
 
 let selectedLoginRole = 'teacher';
@@ -502,6 +536,7 @@ function render(){
   }
   if(currentPage==='progressReport') return progressReportPage(c);
   if(currentPage==='dashboard')return dashboard(c);
+  if(currentPage==='calendar')return schoolCalendarPage(c);
   if(currentPage==='lookup')return lookupPage(c);
   if(currentPage==='attendance')return attendancePage(c);
   if(currentPage==='reports')return reports(c);
@@ -556,7 +591,9 @@ function dashboard(c){Promise.all(stores.map(all)).then(data=>{
   <p><b>${t('Logged in as','පිවිස සිටින්නේ')}</b><br><span class="tag">${currentRole ? t(ROLE_META[currentRole].en, ROLE_META[currentRole].si) : '—'}</span></p>
   <p><b>${t('Last opened','අවසන් වරට විවෘත කළේ')}</b><br><span class="muted">${new Date().toLocaleString()}</span></p>
   ${canBackup?`<button class="btn-soft" onclick="go('backup')">${t('Create a backup now','දැන් Backup එකක් සාදන්න')}</button>`:''}</div></div>
+  <div class="panel"><div class="panel-head"><h2>📅 ${t('School Calendar','පාසල් දින දර්ශනය')}</h2><button class="btn-soft" onclick="go('calendar')">${t('Open Calendar','දින දර්ශනය විවෘත කරන්න')}</button></div><div id="dashboardCalendar"></div></div>
   <div class="panel"><div class="panel-head"><h2>${t('Recently added students','අලුතින් එක් කළ සිසුන්')}</h2><button class="btn-soft" onclick="go('students')">${t('View all','සියල්ල බලන්න')}</button></div><div id="recent"></div></div>`;
+  renderSchoolCalendar('dashboardCalendar',true);
   all('students').then(rows=>{
     let recent=rows.slice(-5).reverse();
     $('recent').innerHTML=recent.length?table(['Admission No.','Student name','Grade','Class','Profile'],recent.map(x=>[esc(x.admission||'—'),esc(x.name||'—'),esc(x.grade||'—'),esc(x.className||'—'),`<button class="btn-soft" onclick="openStudentProfile(${x.id})">${t('View all info','සියලු තොරතුරු')}</button>`])):`<div class="empty">${t('No student records yet. Add your first student.','තවම සිසුන් නැත. පළමු සිසුවා එක් කරන්න.')}</div>`;
@@ -564,6 +601,52 @@ function dashboard(c){Promise.all(stores.map(all)).then(data=>{
 })}
 
 /* ========= STUDENT FULL PROFILE LOOKUP ========= */
+/* ========= SCHOOL CALENDAR + DATE NOTES ========= */
+const SCHOOL_CALENDAR_NOTES_KEY='dhamma_school_calendar_notes_v1';
+let schoolCalendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+function getSchoolCalendarNotes(){try{return JSON.parse(localStorage.getItem(SCHOOL_CALENDAR_NOTES_KEY)||'{}')||{};}catch(e){return {};}}
+function saveSchoolCalendarNote(dateKey){
+ const notes=getSchoolCalendarNotes(),prior=notes[dateKey]||'',si=lang==='si';
+ const overlay=document.createElement('div');
+ overlay.className='school-note-overlay';
+ overlay.innerHTML=`<div class="school-note-dialog" role="dialog" aria-modal="true" aria-labelledby="schoolNoteTitle">
+  <div class="school-note-dialog-head"><div class="school-note-icon">📝</div><div><h3 id="schoolNoteTitle">${si?'දින සටහන':'Calendar note'}</h3><p>${dateKey}</p></div><button type="button" class="school-note-close" aria-label="Close">×</button></div>
+  <label for="schoolNoteText">${si?'මෙම දිනය සඳහා සටහන':'Note for this date'}</label>
+  <textarea id="schoolNoteText" rows="5" placeholder="${si?'ඔබගේ සටහන මෙහි ලියන්න...':'Write your note here...'}"></textarea>
+  <div class="school-note-dialog-actions"><button type="button" class="school-note-cancel">${si?'අවලංගු කරන්න':'Cancel'}</button><button type="button" class="school-note-delete" ${prior?'':'hidden'}>${si?'මකන්න':'Delete'}</button><button type="button" class="school-note-save">${si?'සුරකින්න':'Save note'}</button></div>
+ </div>`;
+ document.body.appendChild(overlay);
+ const field=overlay.querySelector('#schoolNoteText');field.value=prior;
+ const close=()=>overlay.remove();
+ overlay.querySelector('.school-note-close').onclick=close;
+ overlay.querySelector('.school-note-cancel').onclick=close;
+ overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+ overlay.querySelector('.school-note-save').onclick=()=>{
+  const value=field.value.trim();if(value)notes[dateKey]=value;else delete notes[dateKey];
+  localStorage.setItem(SCHOOL_CALENDAR_NOTES_KEY,JSON.stringify(notes));close();
+  document.querySelectorAll('[data-school-calendar]').forEach(el=>renderSchoolCalendar(el.id,el.dataset.compact==='1'));
+ };
+ overlay.querySelector('.school-note-delete').onclick=()=>{
+  delete notes[dateKey];localStorage.setItem(SCHOOL_CALENDAR_NOTES_KEY,JSON.stringify(notes));close();
+  document.querySelectorAll('[data-school-calendar]').forEach(el=>renderSchoolCalendar(el.id,el.dataset.compact==='1'));
+ };
+ const onKey=e=>{if(e.key==='Escape'){close();document.removeEventListener('keydown',onKey);}};
+ document.addEventListener('keydown',onKey);
+ setTimeout(()=>field.focus(),50);
+}
+function moveSchoolCalendarMonth(delta){schoolCalendarMonth=new Date(schoolCalendarMonth.getFullYear(),schoolCalendarMonth.getMonth()+delta,1);document.querySelectorAll('[data-school-calendar]').forEach(el=>renderSchoolCalendar(el.id,el.dataset.compact==='1'));}
+function renderSchoolCalendar(id,compact){
+ const host=document.getElementById(id);if(!host)return;const y=schoolCalendarMonth.getFullYear(),m=schoolCalendarMonth.getMonth(),notes=getSchoolCalendarNotes();
+ const monthName=schoolCalendarMonth.toLocaleDateString(lang==='si'?'si-LK':'en-US',{month:'long',year:'numeric'});
+ const week=lang==='si'?['ඉරි','සඳු','අඟ','බදා','බ්‍රහ','සිකු','සෙන']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+ const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),today=new Date();
+ const todayKey=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+ let cells=week.map(d=>`<div class="school-calendar-week">${d}</div>`).join('');for(let i=0;i<first;i++)cells+='<div class="school-calendar-day empty"></div>';
+ for(let d=1;d<=days;d++){const key=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`,note=notes[key]||'';cells+=`<button type="button" class="school-calendar-day ${key===todayKey?'today':''} ${note?'has-note':''}" title="${note.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" onclick="saveSchoolCalendarNote('${key}')"><span>${d}</span>${note?'<small>●</small>':''}</button>`;}
+ host.dataset.schoolCalendar='1';host.dataset.compact=compact?'1':'0';host.innerHTML=`<div class="school-calendar ${compact?'compact':''}"><div class="school-calendar-head"><h2>${monthName}</h2><div class="school-calendar-nav"><button type="button" aria-label="Previous month" onclick="moveSchoolCalendarMonth(-1)">‹</button><button type="button" aria-label="Next month" onclick="moveSchoolCalendarMonth(1)">›</button></div></div><div class="school-calendar-grid">${cells}</div><div class="school-calendar-note">${lang==='si'?'දිනයක් මත Click කර සටහනක් එක් කරන්න.':'Click any date to add or edit a note.'} ${Object.keys(notes).length?`<strong>${Object.keys(notes).length} ${lang==='si'?'සටහන්':'saved notes'}</strong>`:''}</div></div>`;
+}
+function schoolCalendarPage(c){c.innerHTML=`<div class="panel"><div class="panel-head"><h2>📅 ${t('School Calendar','පාසල් දින දර්ශනය')}</h2><span class="muted">${t('Click a date to add or edit a note','සටහනක් එක් කිරීමට හෝ වෙනස් කිරීමට දිනය මත Click කරන්න')}</span></div><div id="fullSchoolCalendar"></div></div>`;renderSchoolCalendar('fullSchoolCalendar',false);}
+
 async function quickLookup(q, targetId){
   const box = $(targetId);
   const query = q.trim().toLowerCase();
@@ -2925,22 +3008,47 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
 
 <script>
 (function(){
-  function addPrintButton(){
-    if(document.getElementById('printAllTabsBtn')) return;
+  function setupUniversalPrint(){
     var title=document.getElementById('pageTitle');
-    if(!title) return;
-    var btn=document.createElement('button');
-    btn.id='printAllTabsBtn';
-    btn.type='button';
-    btn.textContent='🖨️ Print This Tab';
-    btn.style.cssText='margin-left:12px;padding:8px 13px;border-radius:9px;background:#2864d7;color:#fff;font-weight:700;font-size:12px;vertical-align:middle;';
-    btn.addEventListener('click',function(){window.print();});
-    title.insertAdjacentElement('afterend',btn);
+    var content=document.getElementById('content');
+    if(!title || !content) return;
+    var btn=document.getElementById('printAllTabsBtn');
+    if(!btn){
+      btn=document.createElement('button');
+      btn.id='printAllTabsBtn';
+      btn.type='button';
+      btn.textContent='🖨️ Print This Tab';
+      btn.style.cssText='margin:8px 0 0 12px;padding:9px 15px;border:0;border-radius:10px;background:#2864d7;color:#fff;font-weight:700;font-size:12px;vertical-align:middle;cursor:pointer;box-shadow:0 3px 8px rgba(40,100,215,.2)';
+      title.insertAdjacentElement('afterend',btn);
+      btn.addEventListener('click',function(){
+        var header=document.getElementById('printSchoolHeader');
+        if(!header){
+          header=document.createElement('div');
+          header.id='printSchoolHeader';
+          header.className='print-school-header'; header.style.justifyContent='center'; header.style.textAlign='center';
+          var logo=document.querySelector('#sidebar .crest, .sidebar .crest, img.crest');
+          var img=document.createElement('img');
+          if(logo && logo.src) img.src=logo.src;
+          img.alt='School Logo';
+          var text=document.createElement('div');
+          var name=document.createElement('h2');
+          name.textContent='අ/ධම්මදින්න ම.ව්.';
+          var sub=document.createElement('p');
+          sub.textContent='Galkulama  |  School Management System';
+          text.style.textAlign='center'; text.appendChild(name); text.appendChild(sub);
+          header.appendChild(img); header.appendChild(text);
+          content.insertBefore(header,content.firstChild);
+        }
+        var pageTitle=document.getElementById('pageTitle');
+        document.title=(pageTitle ? pageTitle.textContent.trim() : 'School Record')+' - අ/ධම්මදින්න ම.ව්.';
+        window.print();
+      });
+    }
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',addPrintButton);
-  else addPrintButton();
-  var obs=new MutationObserver(addPrintButton);
-  obs.observe(document.documentElement,{childList:true,subtree:true});
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupUniversalPrint);
+  else setupUniversalPrint();
+  var observer=new MutationObserver(setupUniversalPrint);
+  observer.observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
 
