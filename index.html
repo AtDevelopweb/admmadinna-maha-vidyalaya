@@ -294,8 +294,7 @@ tr:last-child td{border-bottom:0}
   <button data-page="exams"><span class="ico">📝</span><span data-en="Examinations" data-si="විභාග">Examinations</span></button>
   <button data-page="results"><span class="ico">📊</span><span data-en="Exam Results" data-si="විභාග ප්‍රතිඵල">Exam Results</span></button>
   <button data-page="timetable"><span class="ico">🗓</span><span data-en="Timetable" data-si="කාලසටහන">Timetable</span></button>
-<button type="button" onclick="openProgressReportTab(this)"><span class="ico">📊</span><span data-en="Progress Report Book" data-si="ප්‍රගති වාර්තා පොත">Progress Report Book</span></button>
-
+<button type="button" data-page="progressReport"><span class="ico">📊</span><span data-en="Progress Report Book" data-si="ශිෂ්‍ය ප්‍රගති වාර්තා පොත">Progress Report Book</span></button>
 
   <div class="navlabel" data-en="SCHOOL OFFICE" data-si="පාසල් කාර්යාලය">SCHOOL OFFICE</div>
   <button data-page="notices"><span class="ico">📢</span><span data-en="Notices" data-si="නිවේදන">Notices</span></button>
@@ -377,6 +376,7 @@ const labels={
   timetable:['Timetable','කාලසටහන'],
   notices:['Notices','නිවේදන'],
   reports:['Reports','වාර්තා'],
+  progressReport:['Progress Report Book','ශිෂ්‍ය ප්‍රගති වාර්තා පොත'],
   backup:['Backup & Restore','උපස්ථ සහ ප්‍රතිස්ථාපනය'],
   settings:['Settings','සැකසුම්']
 };
@@ -388,9 +388,9 @@ function getPins(){
 }
 const ROLE_META = {
   student: { en: 'Student / Parents (View Only)', si: 'ශිෂ්‍ය / දෙමාපියන් (බැලීමට පමණි)', icon: '🎓', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'], readOnly: true },
-  teacher: { en: 'Teacher', si: 'ගුරුවරයා', icon: '👩‍🏫', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'] },
-  principal: { en: 'Principal', si: 'විදුහල්පති', icon: '🧑‍💼', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup'] },
-  admin: { en: 'Admin (Owner)', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings'] }
+  teacher: { en: 'Teacher', si: 'ගුරුවරයා', icon: '👩‍🏫', allowed: ['dashboard','lookup','students','classes','subjects','attendance','exams','results','timetable','notices','progressReport'] },
+  principal: { en: 'Principal', si: 'විදුහල්පති', icon: '🧑‍💼', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','progressReport'] },
+  admin: { en: 'Admin (Owner)', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings','progressReport'] }
 };
 
 let selectedLoginRole = 'teacher';
@@ -486,6 +486,7 @@ function render(){
       return;
     }
   }
+  if(currentPage==='progressReport') return progressReportPage(c);
   if(currentPage==='dashboard')return dashboard(c);
   if(currentPage==='lookup')return lookupPage(c);
   if(currentPage==='attendance')return attendancePage(c);
@@ -2662,6 +2663,20 @@ async function saveBulkResults(){
 }
 
 
+
+// Render the Progress Report Book as a first-class page. Its existing form and
+// modal markup are built by attendancePage(), so keep those elements available
+// while showing only the report-book section.
+async function progressReportPage(c){
+  await attendancePage(c);
+  const report = document.getElementById('tab-progressReport');
+  if(!report) return;
+  [...c.children].forEach(el => {
+    if(el !== report && !el.contains(report) && el.id !== 'prModal' && el.id !== 'printReportArea') el.classList.add('hidden');
+  });
+  report.classList.remove('hidden');
+  renderPRTable();
+}
 
   // ===== Student Progress Report Book Module =====
 const PR_STORAGE_KEY = 'school_progress_reports_v1';
