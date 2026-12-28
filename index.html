@@ -351,6 +351,8 @@ tr:last-child td{border-bottom:0}
     <div class="navlabel" data-en="EXTRA MODULES" data-si="අමතර අංශ">EXTRA MODULES</div>
   <button type="button" data-page="progress8" data-sms-extra="progress8"><span class="ico">📈</span><span data-en="Progress Files (1-8)" data-si="ප්‍රමති ගොනු 1-8">Progress Files (1-8)</span></button>
   <button type="button" data-page="staffdetails" data-sms-extra="staffdetails"><span class="ico">👤</span><span data-en="Staff Details" data-si="කාර්ය මණ්ඩලය">Staff Details</span></button>
+  <button type="button" data-page="finance" data-sms-extra="finance"><span class="ico">💰</span><span data-en="School Finance" data-si="පාසල් මූල්‍ය">School Finance</span></button>
+  <button type="button" data-page="leaveholiday" data-sms-extra="leaveholiday"><span class="ico">🗓️</span><span data-en="Leave & Holiday" data-si="නිවාඩු සහ නිවාඩු දින">Leave & Holiday</span></button>
   <button type="button" data-page="academicdetails" data-sms-extra="academicdetails"><span class="ico">📘</span><span data-en="Academic Details" data-si="අධ්‍යයන තොරතුරු">Academic Details</span></button>
   <button type="button" data-page="schoolassets" data-sms-extra="schoolassets"><span class="ico">🏢</span><span data-en="School Assets" data-si="පාසල් වත්කම්">School Assets</span></button>
   <button type="button" data-page="adminmaster" data-admin-only="true"><span class="ico">🛡️</span><span data-en="Admin Master (5287)" data-si="පරිපාලක පාලනය (5287)">Admin Master (5287)</span></button>
@@ -425,6 +427,8 @@ const labels={
   notices:['Notices','නිවේදන'],
   reports:['Reports','වාර්තා'],
   progressReport:['Progress Report Book','ශිෂ්‍ය ප්‍රගති වාර්තා පොත'],
+  leaveholiday:['Leave & Holiday','නිවාඩු සහ නිවාඩු දින'],
+  finance:['School Finance','පාසල් මූල්‍ය'],
   backup:['Backup & Restore','උපස්ථ සහ ප්‍රතිස්ථාපනය'],
   settings:['Settings','සැකසුම්']
 };
@@ -436,9 +440,9 @@ function getPins(){
 }
 const ROLE_META = {
   student: { en: 'Student / Parents (View Only)', si: 'ශිෂ්‍ය / දෙමාපියන් (බැලීමට පමණි)', icon: '🎓', allowed: ['dashboard','calendar','lookup','students','classes','subjects','attendance','exams','results','timetable','notices'], readOnly: true },
-  teacher: { en: 'Teacher', si: 'ගුරුවරයා', icon: '👩‍🏫', allowed: ['dashboard','calendar','lookup','students','classes','subjects','attendance','exams','results','timetable','notices','progressReport'] },
-  principal: { en: 'Principal', si: 'විදුහල්පති', icon: '🧑‍💼', allowed: ['dashboard','calendar','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','progressReport'] },
-  admin: { en: 'Admin (Owner)', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','calendar','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings','progressReport'] }
+  teacher: { en: 'Teacher', si: 'ගුරුවරයා', icon: '👩‍🏫', allowed: ['dashboard','calendar','lookup','students','classes','subjects','attendance','exams','results','timetable','notices','progressReport','leaveholiday'] },
+  principal: { en: 'Principal', si: 'විදුහල්පති', icon: '🧑‍💼', allowed: ['dashboard','calendar','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','progressReport','leaveholiday','finance'] },
+  admin: { en: 'Admin (Owner)', si: 'පරිපාලක (Admin)', icon: '🛡️', allowed: ['dashboard','calendar','lookup','students','teachers','classes','subjects','attendance','exams','results','timetable','notices','reports','backup','settings','progressReport','leaveholiday','finance'] }
 };
 
 let selectedLoginRole = 'teacher';
@@ -515,7 +519,8 @@ function applyLang(){document.documentElement.lang=lang==='si'?'si':'en';documen
 function toggleLang(){lang=lang==='en'?'si':'en';localStorage.setItem('dhamma_lang',lang);applyLang();render()}
 function titleFor(page){return (labels[page]||[page,page])[lang==='si'?1:0]}
 function go(page){
-  const __extraPages=['progress8','staffdetails','academicdetails','schoolassets']; if(!__extraPages.includes(page) && currentRole && ROLE_META[currentRole] && !ROLE_META[currentRole].allowed.includes(page)) return toast(t('Access restricted for your role','ඔබගේ ගිණුමට මෙම කොටසට අවසර නැත'));
+  if(page==='finance' && !['principal','admin'].includes(currentRole)) return toast(t('Finance access is restricted to Principal and Admin','මූල්‍ය අංශයට පිවිසිය හැක්කේ විදුහල්පති සහ පරිපාලක සඳහා පමණි'));
+  const __extraPages=['progress8','staffdetails','academicdetails','schoolassets','leaveholiday','finance']; if(!__extraPages.includes(page) && currentRole && ROLE_META[currentRole] && !ROLE_META[currentRole].allowed.includes(page)) return toast(t('Access restricted for your role','ඔබගේ ගිණුමට මෙම කොටසට අවසර නැත'));
   currentPage=page;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('sidebar').classList.remove('open');render()
 }
 $('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)go(b.dataset.page)});
@@ -528,7 +533,7 @@ function render(){
   if(currentPage==='adminmaster'){
     if(typeof window.renderAdminMaster==='function'){ window.renderAdminMaster(c); return; }
   }
-  if(currentPage==='progress8'||currentPage==='staffdetails'||currentPage==='academicdetails'||currentPage==='schoolassets'){
+  if(currentPage==='progress8'||currentPage==='staffdetails'||currentPage==='academicdetails'||currentPage==='schoolassets'||currentPage==='leaveholiday'||currentPage==='finance'){
     if(typeof window.renderExtraIntoContent==='function'){
       window.renderExtraIntoContent(currentPage, c);
       return;
@@ -542,7 +547,7 @@ function render(){
   if(currentPage==='reports')return reports(c);
   if(currentPage==='backup')return backup(c);
   if(currentPage==='settings')return settings(c);
-  if(currentPage==='progress8'||currentPage==='staffdetails'||currentPage==='academicdetails'||currentPage==='schoolassets'){
+  if(currentPage==='progress8'||currentPage==='staffdetails'||currentPage==='academicdetails'||currentPage==='schoolassets'||currentPage==='leaveholiday'||currentPage==='finance'){
     if(typeof window.renderExtraIntoContent==='function') return window.renderExtraIntoContent(currentPage, c);
   }
   return dataPage(c,currentPage);
@@ -970,7 +975,7 @@ async function attendancePage(c){
   <div class="panel">
     <div class="panel-head">
       <h2>${t('Saved Attendance History','සුරැකි පැමිණීම් ඉතිහාසය')}</h2>
-      <div class="search" style="max-width:260px"><input id="attHistoryFilter" placeholder="${t('Search date or student...','දිනය හෝ නම සොයන්න...')}" oninput="renderAttHistory()"></div>
+      <div class="toolbar" style="display:flex;gap:8px;flex-wrap:wrap"><div class="search" style="max-width:220px"><input id="attHistoryFilter" placeholder="${t('Search date or student...','දිනය හෝ නම සොයන්න...')}" oninput="renderAttHistory()"></div><select id="attHistoryPerson" onchange="renderAttHistory()" style="padding:8px;border:1px solid #dbe3ee;border-radius:9px"><option value="">${t('All Students','සියලුම සිසුන්')}</option></select><button class="btn-soft" onclick="printAttendanceStudent()">🖨 ${t('Print Selected Student','තෝරාගත් සිසුවා Print කරන්න')}</button></div>
     </div>
     <div id="attHistoryArea"></div>
   </div>`;
@@ -1184,16 +1189,35 @@ async function exportAttReportCSV(){
 
 async function renderAttHistory(){
   const q = ($('attHistoryFilter')?.value||'').toLowerCase();
-  const rows = (await all('attendance')).reverse().filter(r=>Object.values(r).join(' ').toLowerCase().includes(q)).slice(0,40);
+  const allRows = (await all('attendance')).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  const person = $('attHistoryPerson');
+  if(person){
+    const selected = person.value;
+    const people = [...new Map(allRows.map(r=>[String(r.studentAdmission||r.studentName||''),{key:String(r.studentAdmission||r.studentName||''),name:r.studentName||r.studentAdmission||'Unknown',adm:r.studentAdmission||''}])).values()].sort((a,b)=>a.name.localeCompare(b.name));
+    person.innerHTML = `<option value="">${t('All Students','සියලුම සිසුන්')}</option>` + people.map(x=>`<option value="${esc(x.key)}">${esc(x.name)}${x.adm?' ('+esc(x.adm)+')':''}</option>`).join('');
+    person.value = selected;
+  }
+  const selectedPerson = person?.value || '';
+  const rows = allRows.filter(r=>{
+    const key=String(r.studentAdmission||r.studentName||'');
+    return (!selectedPerson||key===selectedPerson) && (!q||Object.values(r).join(' ').toLowerCase().includes(q));
+  }).slice(0,500);
   $('attHistoryArea').innerHTML = rows.length
     ? table([t('Date','දිනය'),t('Admission No.','ඇතුළත් අංකය'),t('Student','සිසුවා'),t('Grade','ශ්‍රේණිය'),t('Status','තත්ත්වය'),t('Remarks','සටහන්'),t('Action','ක්‍රියා')],
-      rows.map(r=>{
-        const st = normStatus(r.status);
-        const cls = st==='Present'?'tag-green':st==='Absent'?'tag-red':st==='Late'?'tag-amber':'';
-        return [esc(r.date||'—'),esc(r.studentAdmission||'—'),esc(r.studentName||'—'),esc((r.grade||'')+' '+(r.className||'')),`<span class="tag ${cls}">${esc(st)}</span>`,esc(r.remarks||'—'),`<button class="btn-danger" onclick="deleteRecord('attendance',${r.id}).then(()=>{renderAttReport();renderAttHistory();})">✕</button>`];
-      }))
-    : `<div class="empty">${t('No saved attendance records yet.','තවම පැමිණීම් සටහන් නැත.')}</div>`;
+      rows.map(r=>{const st=normStatus(r.status);const cls=st==='Present'?'tag-green':st==='Absent'?'tag-red':st==='Late'?'tag-amber':'';return [esc(r.date||'—'),esc(r.studentAdmission||'—'),esc(r.studentName||'—'),esc((r.grade||'')+' '+(r.className||'')),`<span class="tag ${cls}">${esc(st)}</span>`,esc(r.remarks||'—'),`<button class="btn-danger" onclick="deleteRecord('attendance',${r.id}).then(()=>{renderAttReport();renderAttHistory();})">✕</button>`];}))
+    : `<div class="empty">${t('No saved attendance records for this selection.','තෝරාගත් සිසුවා සඳහා පැමිණීම් සටහන් නැත.')}</div>`;
 }
+async function printAttendanceStudent(){
+  const key=$('attHistoryPerson')?.value||'';
+  if(!key){toast(t('Please select one student first.','කරුණාකර පළමුව එක් සිසුවෙකු තෝරන්න.'));return;}
+  const rows=(await all('attendance')).filter(r=>String(r.studentAdmission||r.studentName||'')===key).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+  if(!rows.length){toast(t('No attendance history found.','පැමිණීම් ඉතිහාසයක් හමු නොවීය.'));return;}
+  const first=rows[0], counts={Present:0,Absent:0,Late:0,Leave:0}; rows.forEach(r=>{const st=normStatus(r.status);if(counts[st]!==undefined)counts[st]++;});
+  const body=rows.map(r=>`<tr><td>${esc(r.date||'')}</td><td>${esc(normStatus(r.status))}</td><td>${esc(r.grade||'')} ${esc(r.className||'')}</td><td>${esc(r.remarks||'')}</td></tr>`).join('');
+  openSchoolPrint(`Attendance History - ${esc(first.studentName||key)}`,`<h2>අ/ධම්මදින්න ම.ව්. - Galkulama</h2><h3>Student Attendance History</h3><p><b>Student:</b> ${esc(first.studentName||'')} &nbsp; <b>Admission No:</b> ${esc(first.studentAdmission||'')} &nbsp; <b>Grade:</b> ${esc(first.grade||'')}</p><p>Present: ${counts.Present} | Absent: ${counts.Absent} | Late: ${counts.Late} | Leave: ${counts.Leave}</p><table><thead><tr><th>Date</th><th>Status</th><th>Grade / Class</th><th>Remarks</th></tr></thead><tbody>${body}</tbody></table>`);
+}
+function openSchoolPrint(title,html){const w=window.open('','_blank');if(!w){toast('Please allow pop-ups to print.');return;}w.document.write(`<!doctype html><html><head><title>${title}</title><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h2,h3{text-align:center}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #555;padding:8px;text-align:left;font-size:12px}th{background:#eee}p{line-height:1.7}@media print{body{padding:8mm}}</style></head><body>${html}<script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();}
+
 
 const schemas={
 students:[['photo','Photo','ඡායාරූපය','photo'],['admission','Admission Number','ඇතුළත් අංකය','text',1],['name','Full name','සම්පූර්ණ නම','text',1],['nameSi','Name in Sinhala','සිංහල නම','text'],['gender','Gender','ස්ත්‍රී/පුරුෂ භාවය','select','Male,Female'],['dob','Date of birth','උපන් දිනය','date'],['grade','Grade (1–13)','ශ්‍රේණිය','select','1,2,3,4,5,6,7,8,9,10,11,12,13'],['className','Class / Section','පන්තිය / අංශය','text'],['admissionDate','Admission date','ඇතුළත් වූ දිනය','date'],['parent','Parent / Guardian','දෙමාපියා / භාරකරු','text'],['phone','Parent phone','දෙමාපියාගේ දුරකථනය','tel'],['address','Address','ලිපිනය','textarea'],['notes','Notes','සටහන්','textarea']],
@@ -1687,7 +1711,8 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
 #nav button[data-page="progress8"],
 #nav button[data-page="staffdetails"],
 #nav button[data-page="academicdetails"],
-#nav button[data-page="schoolassets"] {
+#nav button[data-page="schoolassets"],
+#nav button[data-page="finance"] {
   display: flex !important;
   align-items: center;
   gap: 12px;
@@ -1706,10 +1731,12 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
 #nav button[data-page="staffdetails"].active,
 #nav button[data-page="academicdetails"].active,
 #nav button[data-page="schoolassets"].active,
+#nav button[data-page="finance"].active,
 #nav button[data-page="progress8"]:hover,
 #nav button[data-page="staffdetails"]:hover,
 #nav button[data-page="academicdetails"]:hover,
-#nav button[data-page="schoolassets"]:hover {
+#nav button[data-page="schoolassets"]:hover,
+#nav button[data-page="finance"]:hover {
   background: #ffffff1c;
   color: #ffffff;
 }
@@ -1722,7 +1749,9 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
     progress8: "dhammadinna_sms_progress8",
     staffdetails: "dhammadinna_sms_staff_details",
     academicdetails: "dhammadinna_sms_academic_details",
-    schoolassets: "dhammadinna_sms_school_assets"
+    schoolassets: "dhammadinna_sms_school_assets",
+    leaveholiday: "dhammadinna_sms_leave_requests",
+    finance: "dhammadinna_sms_finance_transactions"
   };
 
   function readList(key) {
@@ -2166,7 +2195,9 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
     progress8: "dhammadinna_sms_progress8",
     staffdetails: "dhammadinna_sms_staff_details",
     academicdetails: "dhammadinna_sms_academic_details",
-    schoolassets: "dhammadinna_sms_school_assets"
+    schoolassets: "dhammadinna_sms_school_assets",
+    leaveholiday: "dhammadinna_sms_leave_requests",
+    finance: "dhammadinna_sms_finance_transactions"
   };
   const NAMES_KEY = "dhammadinna_sms_p8_names";
   const DEFAULT_P8_NAMES = {
@@ -2316,7 +2347,7 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
       const rows = readList(EXTRA_KEYS.staffdetails);
       c.innerHTML = `
         <div class="card" style="padding:18px;">
-          <h3 style="margin:0 0 12px 0;">👤 Staff Details</h3>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><h3 style="margin:0;">👤 Staff Details</h3><button type="button" class="btn primary" id="print-staff-list">🖨️ Print Staff Details</button></div>
           <form id="extra-staff-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px;">
             <label style="font-size:12px;font-weight:600;">Name <input type="text" name="name" required style="width:100%;padding:7px;margin-top:4px;"></label>
             <label style="font-size:12px;font-weight:600;">NIC / ID <input type="text" name="staffId" style="width:100%;padding:7px;margin-top:4px;"></label>
@@ -2333,6 +2364,7 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
             </table>
           </div>
         </div>`;
+      c.querySelector("#print-staff-list").addEventListener("click",()=>{const body=rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.staffId)}</td><td>${esc(r.designation)}</td><td>${esc(r.subject)}</td><td>${esc(r.phone)}</td><td>${esc(r.status)}</td></tr>`).join("");openSchoolPrint("Staff Details",`<h2>අ/ධම්මදින්න ම.ව්. - Galkulama</h2><h3>Staff Details</h3><table><thead><tr><th>Name</th><th>NIC/ID</th><th>Designation</th><th>Subject/Role</th><th>Phone</th><th>Status</th></tr></thead><tbody>${body}</tbody></table>`);});
       c.querySelector("#extra-staff-form").addEventListener("submit", (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
@@ -2341,6 +2373,15 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
         writeList(EXTRA_KEYS.staffdetails, list);
         window.renderExtraIntoContent("staffdetails", c);
       });
+    } else if (page === "leaveholiday") {
+      const requests=readList(EXTRA_KEYS.leaveholiday).sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
+      const isPrincipal=(typeof currentRole!="undefined" && (currentRole==="principal"||currentRole==="admin"));
+      c.innerHTML=`<div class="card" style="padding:18px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">🗓️ Leave & Holiday Requests</h3><button type="button" class="btn" id="print-leave-list">🖨️ Print Requests</button></div>
+      ${!isPrincipal?`<p style="color:#64748b;font-size:13px">Submit your leave request to the Principal. The request will appear in the Principal login (PIN 2026) for approval.</p><form id="leave-request-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0"><label>Staff Name<input name="staffName" required style="width:100%;padding:9px;margin-top:4px"></label><label>Leave Type<select name="leaveType" style="width:100%;padding:9px;margin-top:4px"><option>Casual Leave</option><option>Medical Leave</option><option>Annual Leave</option><option>Duty Leave</option><option>Other</option></select></label><label>From Date<input type="date" name="fromDate" required style="width:100%;padding:9px;margin-top:4px"></label><label>To Date<input type="date" name="toDate" required style="width:100%;padding:9px;margin-top:4px"></label><label style="grid-column:1/-1">Reason<textarea name="reason" required rows="3" style="width:100%;padding:9px;margin-top:4px"></textarea></label><div style="grid-column:1/-1"><button class="btn primary" type="submit">📨 Send Request to Principal</button></div></form>`:`<p style="color:#64748b;font-size:13px">Principal approval inbox. Review pending requests and approve or reject them.</p>`}
+      <div style="overflow-x:auto"><table class="table" style="width:100%"><thead><tr><th>Staff Name</th><th>Leave Type</th><th>From</th><th>To</th><th>Reason</th><th>Submitted</th><th>Status</th>${isPrincipal?'<th>Decision</th>':''}</tr></thead><tbody>${requests.map(r=>`<tr><td>${esc(r.staffName)}</td><td>${esc(r.leaveType)}</td><td>${esc(r.fromDate)}</td><td>${esc(r.toDate)}</td><td>${esc(r.reason)}</td><td>${esc(r.submitted||'')}</td><td><b style="color:${r.status==='Approved'?'#16845b':r.status==='Rejected'?'#dc2626':'#b7791f'}">${esc(r.status||'Pending')}</b></td>${isPrincipal?`<td>${r.status==='Pending'?`<button class="btn primary" data-leave-decision="Approved" data-leave-id="${r.id}">Approve</button> <button class="btn danger" data-leave-decision="Rejected" data-leave-id="${r.id}">Reject</button>`:`<span>${esc(r.decidedBy||'Principal')}</span>`}</td>`:''}</tr>`).join('')||`<tr><td colspan="8" style="text-align:center;padding:18px">No leave requests yet.</td></tr>`}</tbody></table></div></div>`;
+      const form=c.querySelector('#leave-request-form');if(form)form.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(form);const from=String(fd.get('fromDate')),to=String(fd.get('toDate'));if(to<from){alert('To Date cannot be before From Date.');return;}const list=readList(EXTRA_KEYS.leaveholiday);list.unshift({id:Date.now(),staffName:fd.get('staffName'),leaveType:fd.get('leaveType'),fromDate:from,toDate:to,reason:fd.get('reason'),submitted:new Date().toLocaleString(),createdAt:Date.now(),status:'Pending'});writeList(EXTRA_KEYS.leaveholiday,list);alert('Leave request sent to Principal successfully.');window.renderExtraIntoContent('leaveholiday',c);});
+      c.querySelectorAll('[data-leave-decision]').forEach(btn=>btn.addEventListener('click',()=>{const list=readList(EXTRA_KEYS.leaveholiday);const item=list.find(x=>String(x.id)===btn.dataset.leaveId);if(!item)return;item.status=btn.dataset.leaveDecision;item.decidedBy='Principal';item.decidedAt=new Date().toLocaleString();writeList(EXTRA_KEYS.leaveholiday,list);window.renderExtraIntoContent('leaveholiday',c);}));
+      c.querySelector('#print-leave-list').addEventListener('click',()=>{const body=requests.map(r=>`<tr><td>${esc(r.staffName)}</td><td>${esc(r.leaveType)}</td><td>${esc(r.fromDate)}</td><td>${esc(r.toDate)}</td><td>${esc(r.reason)}</td><td>${esc(r.status||'Pending')}</td></tr>`).join('');openSchoolPrint('Leave & Holiday Requests',`<h2>අ/ධම්මදින්න ම.ව්. - Galkulama</h2><h3>Leave & Holiday Requests</h3><table><thead><tr><th>Staff</th><th>Type</th><th>From</th><th>To</th><th>Reason</th><th>Status</th></tr></thead><tbody>${body}</tbody></table>`);});
     } else if (page === "academicdetails") {
       const rows = readList(EXTRA_KEYS.academicdetails);
       c.innerHTML = `
@@ -2399,6 +2440,47 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
         writeList(EXTRA_KEYS.schoolassets, list);
         window.renderExtraIntoContent("schoolassets", c);
       });
+    } else if (page === "finance") {
+      const rows = readList(EXTRA_KEYS.finance).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || Number(b.id)-Number(a.id));
+      const settingsKey = 'dhammadinna_sms_finance_settings';
+      let settings = {}; try { settings = JSON.parse(localStorage.getItem(settingsKey)||'{}') || {}; } catch(_) {}
+      const opening = Number(settings.openingBalance||0);
+      const income = rows.filter(r=>r.type==='Income').reduce((a,r)=>a+Number(r.amount||0),0);
+      const expense = rows.filter(r=>r.type==='Expense').reduce((a,r)=>a+Number(r.amount||0),0);
+      const balance = opening + income - expense;
+      const months = [...new Set(rows.map(r=>(r.date||'').slice(0,7)).filter(Boolean))].sort().reverse();
+      c.innerHTML = `
+       <div class="card" style="padding:18px;">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><div><h3 style="margin:0">💰 School Finance / පාසල් මුදල්</h3><small style="color:#64748b">Income, expenses, opening balance and automatic financial reports</small></div><button class="btn" type="button" id="finance-print">🖨️ Print Financial Report</button></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px">
+         <div style="padding:14px;border-radius:12px;background:#eff6ff"><small>Opening Balance</small><div style="font-size:22px;font-weight:800">Rs. ${opening.toLocaleString('en-US',{minimumFractionDigits:2})}</div></div>
+         <div style="padding:14px;border-radius:12px;background:#ecfdf5"><small>Total Income</small><div style="font-size:22px;font-weight:800;color:#15803d">Rs. ${income.toLocaleString('en-US',{minimumFractionDigits:2})}</div></div>
+         <div style="padding:14px;border-radius:12px;background:#fff1f2"><small>Total Expenses</small><div style="font-size:22px;font-weight:800;color:#be123c">Rs. ${expense.toLocaleString('en-US',{minimumFractionDigits:2})}</div></div>
+         <div style="padding:14px;border-radius:12px;background:#f5f3ff"><small>Available Balance</small><div style="font-size:22px;font-weight:800;color:${balance<0?'#dc2626':'#5b21b6'}">Rs. ${balance.toLocaleString('en-US',{minimumFractionDigits:2})}</div></div>
+        </div>
+        <form id="finance-opening-form" style="display:flex;gap:9px;align-items:end;flex-wrap:wrap;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:16px">
+         <label style="font-size:12px;font-weight:700">Current / Opening Money (Rs.)<input name="openingBalance" type="number" min="0" step="0.01" value="${opening}" style="display:block;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px;width:220px" required></label>
+         <button class="btn primary" type="submit">Save Opening Balance</button><small style="color:#64748b">Enter the money currently available before recording new transactions.</small>
+        </form>
+        <h4 style="margin:8px 0">Add Income / Expense</h4>
+        <form id="finance-entry-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px">
+         <label style="font-size:12px;font-weight:700">Transaction Type<select name="type" required style="display:block;width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px"><option value="Income">Income / ලැබීම්</option><option value="Expense">Expense / වියදම්</option></select></label>
+         <label style="font-size:12px;font-weight:700">Date<input name="date" type="date" value="${new Date().toISOString().slice(0,10)}" required style="display:block;width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px"></label>
+         <label style="font-size:12px;font-weight:700">Category<select name="category" required style="display:block;width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px"><option>School Fees</option><option>Government Grant</option><option>Donation</option><option>Development Fund</option><option>Event Income</option><option>Stationery</option><option>Utilities</option><option>Maintenance</option><option>Transport</option><option>Sports</option><option>Other</option></select></label>
+         <label style="font-size:12px;font-weight:700">Description<input name="description" required placeholder="Details / විස්තර" style="display:block;width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px"></label>
+         <label style="font-size:12px;font-weight:700">Amount (Rs.)<input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" style="display:block;width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px"></label>
+         <label style="font-size:12px;font-weight:700">Receipt / Reference No.<input name="reference" placeholder="Optional" style="display:block;width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px"></label>
+         <div style="grid-column:1/-1"><button class="btn primary" type="submit">＋ Save Transaction</button></div>
+        </form>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0"><b>Transaction History</b><select id="finance-month-filter" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px"><option value="">All Months</option>${months.map(m=>`<option value="${m}">${m}</option>`).join('')}</select><select id="finance-type-filter" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px"><option value="">All Types</option><option>Income</option><option>Expense</option></select></div>
+        <div style="overflow-x:auto"><table class="table" style="width:100%"><thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Reference</th><th>Amount (Rs.)</th><th>Action</th></tr></thead><tbody id="finance-rows">${rows.map(r=>`<tr><td>${esc(r.date)}</td><td><b style="color:${r.type==='Income'?'#15803d':'#be123c'}">${r.type==='Income'?'Income':'Expense'}</b></td><td>${esc(r.category)}</td><td>${esc(r.description)}</td><td>${esc(r.reference||'—')}</td><td style="text-align:right;font-weight:700">${Number(r.amount||0).toLocaleString('en-US',{minimumFractionDigits:2})}</td><td><button class="btn danger" type="button" data-del-key="finance" data-del-id="${r.id}">Delete</button></td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;padding:18px">No transactions added yet.</td></tr>'}</tbody></table></div>
+        <div id="finance-report-summary" style="margin-top:14px;padding:12px;background:#f8fafc;border-radius:10px"><b>Auto Report:</b> Opening Rs. ${opening.toFixed(2)} + Income Rs. ${income.toFixed(2)} − Expenses Rs. ${expense.toFixed(2)} = <b>Balance Rs. ${balance.toFixed(2)}</b></div>
+       </div>`;
+      c.querySelector('#finance-opening-form').addEventListener('submit',e=>{e.preventDefault();const v=Number(new FormData(e.currentTarget).get('openingBalance'));if(!Number.isFinite(v)||v<0)return alert('Enter a valid opening balance.');localStorage.setItem(settingsKey,JSON.stringify({openingBalance:v}));window.renderExtraIntoContent('finance',c);});
+      c.querySelector('#finance-entry-form').addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(e.currentTarget), amount=Number(fd.get('amount'));if(!Number.isFinite(amount)||amount<=0)return alert('Enter a valid amount.');const list=readList(EXTRA_KEYS.finance);list.unshift({id:Date.now(),type:String(fd.get('type')),date:String(fd.get('date')),category:String(fd.get('category')),description:String(fd.get('description')).trim(),amount,reference:String(fd.get('reference')||'').trim(),createdAt:Date.now()});writeList(EXTRA_KEYS.finance,list);window.renderExtraIntoContent('finance',c);});
+      const applyFinanceFilter=()=>{const m=c.querySelector('#finance-month-filter').value, ty=c.querySelector('#finance-type-filter').value;const filtered=rows.filter(r=>(!m||(r.date||'').slice(0,7)===m)&&(!ty||r.type===ty));c.querySelector('#finance-rows').innerHTML=filtered.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.type)}</td><td>${esc(r.category)}</td><td>${esc(r.description)}</td><td>${esc(r.reference||'—')}</td><td style="text-align:right">${Number(r.amount||0).toLocaleString('en-US',{minimumFractionDigits:2})}</td><td><button class="btn danger" type="button" data-del-key="finance" data-del-id="${r.id}">Delete</button></td></tr>`).join('')||'<tr><td colspan="7">No matching records.</td></tr>';};
+      c.querySelector('#finance-month-filter').addEventListener('change',applyFinanceFilter);c.querySelector('#finance-type-filter').addEventListener('change',applyFinanceFilter);
+      c.querySelector('#finance-print').addEventListener('click',()=>{const body=rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.type)}</td><td>${esc(r.category)}</td><td>${esc(r.description)}</td><td>${esc(r.reference||'')}</td><td style="text-align:right">${Number(r.amount||0).toFixed(2)}</td></tr>`).join('');openSchoolPrint('School Financial Report',`<h2>අ/ධම්මදින්න ම.ව්. - Galkulama</h2><h3>School Financial Report</h3><p>Opening Balance: Rs. ${opening.toFixed(2)} | Total Income: Rs. ${income.toFixed(2)} | Total Expenses: Rs. ${expense.toFixed(2)} | Available Balance: Rs. ${balance.toFixed(2)}</p><table><thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Reference</th><th>Amount (Rs.)</th></tr></thead><tbody>${body}</tbody></table>`);});
     }
 
     c.querySelectorAll("[data-del-key]").forEach(btn => btn.addEventListener("click", () => {
@@ -2413,9 +2495,10 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
 </script>
 <script>
 (function(){
-  const EXTRA = ['progress8','staffdetails','academicdetails','schoolassets','adminmaster'];
+  const EXTRA = ['progress8','staffdetails','academicdetails','schoolassets','adminmaster','leaveholiday','finance'];
   function openExtraTab(page){
     try {
+      if(page==='finance' && !['principal','admin'].includes(window.currentRole || currentRole)) return;
       document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
       const sb = document.getElementById('sidebar');
       if (sb) sb.classList.remove('open');
@@ -2424,7 +2507,9 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
         progress8: isSi ? 'ප්‍රමති ගොනු 1-8' : 'Progress Files (1-8)',
         staffdetails: isSi ? 'කාර්ය මණ්ඩලය' : 'Staff Details',
         academicdetails: isSi ? 'අධ්‍යයන තොරතුරු' : 'Academic Details',
-        schoolassets: isSi ? 'පාසල් වත්කම්' : 'School Assets'
+        schoolassets: isSi ? 'පාසල් වත්කම්' : 'School Assets',
+        leaveholiday: isSi ? 'නිවාඩු සහ නිවාඩු දින' : 'Leave & Holiday',
+        finance: isSi ? 'පාසල් මූල්‍ය' : 'School Finance'
       };
       const pt = document.getElementById('pageTitle');
       const cr = document.getElementById('crumb');
@@ -2452,7 +2537,7 @@ window.addEventListener('online',()=>{if(connected)pushLocal(true)});
 </script>
 <script>
 (function(){
-  const EXTRA = ['progress8','staffdetails','academicdetails','schoolassets'];
+  const EXTRA = ['progress8','staffdetails','academicdetails','schoolassets','leaveholiday','finance'];
   function ensureExtraNavVisible(){
     const nav = document.getElementById('nav');
     if (!nav) return;
@@ -3009,105 +3094,40 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
 <script>
 (function(){
   function setupUniversalPrint(){
-
     var title=document.getElementById('pageTitle');
     var content=document.getElementById('content');
-
     if(!title || !content) return;
-
-    // Check Dashboard
-    var isDashboard =
-      (typeof currentPage !== 'undefined' &&
-       currentPage === 'dashboard') ||
-      title.textContent.trim().toLowerCase() === 'dashboard';
-
     var btn=document.getElementById('printAllTabsBtn');
-
-    // Remove Print Button only from Dashboard
-    if(isDashboard){
-      if(btn) btn.remove();
-    }
-    else {
-      // Add Print Button to other tabs
-      if(!btn){
-        btn=document.createElement('button');
-        btn.id='printAllTabsBtn';
-        btn.type='button';
-        btn.textContent='🖨️ Print This Tab';
-
-        btn.style.cssText=
-        'margin:8px 0 0 12px;padding:9px 15px;' +
-        'border:0;border-radius:10px;' +
-        'background:#2864d7;color:#fff;' +
-        'font-weight:700;font-size:12px;' +
-        'cursor:pointer;';
-
-        title.insertAdjacentElement('afterend',btn);
-
-        btn.addEventListener('click',function(){
-          window.print();
-        });
-      }
-    }
-
-    // School Print Header
-    if(!document.getElementById('printSchoolHeader')){
-
-      var header=document.createElement('div');
-      header.id='printSchoolHeader';
-      header.className='print-school-header';
-
-      header.style.justifyContent='center';
-      header.style.textAlign='center';
-
-      var logo=document.querySelector(
-        '#sidebar .crest, .sidebar .crest, img.crest'
-      );
-
-      var img=document.createElement('img');
-
-      if(logo && logo.src) img.src=logo.src;
-
-      img.alt='School Logo';
-
-      var text=document.createElement('div');
-
-      var name=document.createElement('h2');
-      name.textContent='අ/ධම්මදින්න ම.ව්.';
-
-      var sub=document.createElement('p');
-      sub.textContent='Galkulama | School Management System';
-
-      text.style.textAlign='center';
-
-      text.appendChild(name);
-      text.appendChild(sub);
-
-      header.appendChild(img);
-      header.appendChild(text);
-
-      content.insertBefore(header,content.firstChild);
-    }
-  }
-
-  if(document.readyState==='loading'){
-    document.addEventListener(
-      'DOMContentLoaded',setupUniversalPrint
-    );
-  }
-  else {
-    setupUniversalPrint();
-  }
-
-  var observer=new MutationObserver(setupUniversalPrint);
-
-  observer.observe(document.documentElement,{
-    childList:true,
-    subtree:true
-  });
-
-})();
-</script>
+    if(!btn){
+      btn=document.createElement('button');
+      btn.id='printAllTabsBtn';
+      btn.type='button';
+      btn.textContent='🖨️ Print This Tab';
+      btn.style.cssText='margin:8px 0 0 12px;padding:9px 15px;border:0;border-radius:10px;background:#2864d7;color:#fff;font-weight:700;font-size:12px;vertical-align:middle;cursor:pointer;box-shadow:0 3px 8px rgba(40,100,215,.2)';
+      title.insertAdjacentElement('afterend',btn);
+      btn.addEventListener('click',function(){
+        var header=document.getElementById('printSchoolHeader');
+        if(!header){
+          header=document.createElement('div');
+          header.id='printSchoolHeader';
+          header.className='print-school-header'; header.style.justifyContent='center'; header.style.textAlign='center';
+          var logo=document.querySelector('#sidebar .crest, .sidebar .crest, img.crest');
+          var img=document.createElement('img');
+          if(logo && logo.src) img.src=logo.src;
+          img.alt='School Logo';
+          var text=document.createElement('div');
+          var name=document.createElement('h2');
+          name.textContent='අ/ධම්මදින්න ම.ව්.';
+          var sub=document.createElement('p');
+          sub.textContent='Galkulama  |  School Management System';
+          text.style.textAlign='center'; text.appendChild(name); text.appendChild(sub);
+          header.appendChild(img); header.appendChild(text);
+          content.insertBefore(header,content.firstChild);
+        }
+        var pageTitle=document.getElementById('pageTitle');
+        document.title=(pageTitle ? pageTitle.textContent.trim() : 'School Record')+' - අ/ධම්මදින්න ම.ව්.';
+        window.print();
+      });
     }
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupUniversalPrint);
