@@ -243,6 +243,20 @@ tr:last-child td{border-bottom:0}
 }
 
 
+
+/* Print support for every school-system tab */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { background:#fff !important; color:#000 !important; }
+  #sidebar, .sidebar, header, .topbar, #topbar, #loginOverlay,
+  #printAllTabsBtn, button, .no-print { display:none !important; }
+  main, #content, .content, .main { display:block !important; width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; }
+  .hidden { display:none !important; }
+  .panel, .card, .sms-ext-page { box-shadow:none !important; break-inside:avoid; }
+  table { width:100% !important; border-collapse:collapse !important; }
+  tr { break-inside:avoid; }
+  input, select, textarea { border:0 !important; background:transparent !important; }
+}
 </style></head>
 <body>
 
@@ -1411,7 +1425,7 @@ async function collectLocal(){
  for(let i=0;i<localStorage.length;i++){
   const k=localStorage.key(i);
   if(!k||k===META||k.startsWith('dhamma_role')||k==='dhamma_lang'||k.startsWith('dhammadinna_sms_sync_meta'))continue;
-  if(k.startsWith('dhammadinna_sms_')||k==='dhamma_pins'){
+  if(k.startsWith('dhammadinna_sms_')||k==='dhamma_pins'||k==='school_progress_reports_v1'){
    const raw=localStorage.getItem(k);try{local[k]=JSON.parse(raw)}catch{local[k]=raw}
   }
  }
@@ -2908,4 +2922,26 @@ function printPRRecord(id) {
 document.addEventListener('DOMContentLoaded', renderPRTable);
 
 </script>
+
+<script>
+(function(){
+  function addPrintButton(){
+    if(document.getElementById('printAllTabsBtn')) return;
+    var title=document.getElementById('pageTitle');
+    if(!title) return;
+    var btn=document.createElement('button');
+    btn.id='printAllTabsBtn';
+    btn.type='button';
+    btn.textContent='🖨️ Print This Tab';
+    btn.style.cssText='margin-left:12px;padding:8px 13px;border-radius:9px;background:#2864d7;color:#fff;font-weight:700;font-size:12px;vertical-align:middle;';
+    btn.addEventListener('click',function(){window.print();});
+    title.insertAdjacentElement('afterend',btn);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',addPrintButton);
+  else addPrintButton();
+  var obs=new MutationObserver(addPrintButton);
+  obs.observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
+
 </body></html>
