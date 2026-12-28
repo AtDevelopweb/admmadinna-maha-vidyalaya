@@ -3009,36 +3009,103 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
 <script>
 (function(){
   function setupUniversalPrint(){
+
     var title=document.getElementById('pageTitle');
     var content=document.getElementById('content');
+
     if(!title || !content) return;
+
+    // Check Dashboard
+    var isDashboard =
+      (typeof currentPage !== 'undefined' &&
+       currentPage === 'dashboard') ||
+      title.textContent.trim().toLowerCase() === 'dashboard';
+
+    var btn=document.getElementById('printAllTabsBtn');
+
+    // Remove Print Button only from Dashboard
+    if(isDashboard){
+      if(btn) btn.remove();
+    }
+    else {
+      // Add Print Button to other tabs
+      if(!btn){
+        btn=document.createElement('button');
+        btn.id='printAllTabsBtn';
+        btn.type='button';
+        btn.textContent='🖨️ Print This Tab';
+
+        btn.style.cssText=
+        'margin:8px 0 0 12px;padding:9px 15px;' +
+        'border:0;border-radius:10px;' +
+        'background:#2864d7;color:#fff;' +
+        'font-weight:700;font-size:12px;' +
+        'cursor:pointer;';
+
+        title.insertAdjacentElement('afterend',btn);
+
+        btn.addEventListener('click',function(){
+          window.print();
+        });
+      }
+    }
+
+    // School Print Header
     if(!document.getElementById('printSchoolHeader')){
+
       var header=document.createElement('div');
       header.id='printSchoolHeader';
       header.className='print-school-header';
+
       header.style.justifyContent='center';
       header.style.textAlign='center';
-      var logo=document.querySelector('#sidebar .crest, .sidebar .crest, img.crest');
+
+      var logo=document.querySelector(
+        '#sidebar .crest, .sidebar .crest, img.crest'
+      );
+
       var img=document.createElement('img');
+
       if(logo && logo.src) img.src=logo.src;
+
       img.alt='School Logo';
+
       var text=document.createElement('div');
+
       var name=document.createElement('h2');
       name.textContent='අ/ධම්මදින්න ම.ව්.';
+
       var sub=document.createElement('p');
-      sub.textContent='Galkulama  |  School Management System';
+      sub.textContent='Galkulama | School Management System';
+
       text.style.textAlign='center';
+
       text.appendChild(name);
       text.appendChild(sub);
+
       header.appendChild(img);
       header.appendChild(text);
+
       content.insertBefore(header,content.firstChild);
     }
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupUniversalPrint);
-  else setupUniversalPrint();
+
+  if(document.readyState==='loading'){
+    document.addEventListener(
+      'DOMContentLoaded',setupUniversalPrint
+    );
+  }
+  else {
+    setupUniversalPrint();
+  }
+
   var observer=new MutationObserver(setupUniversalPrint);
-  observer.observe(document.documentElement,{childList:true,subtree:true});
+
+  observer.observe(document.documentElement,{
+    childList:true,
+    subtree:true
+  });
+
 })();
 </script>
     }
