@@ -3256,52 +3256,6 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
     });
   }
 
-  function populate1To13Select(selectEl, prefixLabel){
-    if (!selectEl || selectEl.tagName !== 'SELECT') return;
-    if (selectEl.dataset.grades1To13Applied === '1') return;
-
-    const existingValues = new Set(
-      Array.from(selectEl.options).map(o => String(o.value || o.textContent || '').trim().toLowerCase())
-    );
-
-    for (let i = 1; i <= 13; i++) {
-      const val = String(i);
-      const label = prefixLabel ? `${prefixLabel} ${i}` : String(i);
-      if (!existingValues.has(val.toLowerCase()) && !existingValues.has(label.toLowerCase())) {
-        const opt = document.createElement('option');
-        opt.value = val;
-        opt.textContent = label;
-        selectEl.appendChild(opt);
-      }
-    }
-    selectEl.dataset.grades1To13Applied = '1';
-  }
-
-  function enhanceAttendanceGradeClass1To13(){
-    const candidates = Array.from(document.querySelectorAll('select'));
-    candidates.forEach(sel => {
-      const fieldBox = sel.closest('.field, .form-group, .input-group, div');
-      const labelEl = fieldBox ? fieldBox.querySelector('label') : null;
-      const labelText = ((labelEl ? labelEl.textContent : '') + ' ' + (sel.name || '') + ' ' + (sel.id || '')).toLowerCase();
-      const firstOptText = (sel.options[0] ? sel.options[0].textContent : '').toLowerCase();
-
-      const isClassSelect =
-        /\bclass\b/.test(labelText) ||
-        firstOptText.includes('registered class') ||
-        firstOptText.includes('select class');
-
-      const isGradeSelect =
-        /\bgrade\b/.test(labelText) ||
-        (firstOptText.includes('select...') && labelText.includes('grade'));
-
-      if (isClassSelect) {
-        populate1To13Select(sel, '');
-      } else if (isGradeSelect) {
-        populate1To13Select(sel, '');
-      }
-    });
-  }
-
   function hideStudentParentBox(){
     const overlay = document.getElementById('loginOverlay');
     if (!overlay) return;
@@ -3316,6 +3270,7 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
         /protected offline local database/i.test(ownText);
 
       if (matchesTarget) {
+        // Walk up to the card/container block inside loginOverlay if small enough
         let block = el;
         while (
           block.parentElement &&
@@ -3657,7 +3612,6 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
         const res = origGo.apply(this, arguments);
         window.currentPage = (typeof currentPage !== 'undefined') ? currentPage : page;
         applyDataInputOnlyGuard();
-        enhanceAttendanceGradeClass1To13();
         renderUserManagementSection(false);
         return res;
       };
@@ -3693,7 +3647,6 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
   function initSafe(){
     installHooks();
     ensureLoginFormFields();
-    enhanceAttendanceGradeClass1To13();
     renderUserManagementSection(false);
     applyDataInputOnlyGuard();
   }
@@ -3705,13 +3658,9 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
   }
   window.addEventListener('load', initSafe);
   document.addEventListener('click', () => {
-    setTimeout(() => {
-      enhanceAttendanceGradeClass1To13();
-      if (isDataInputOnlyUser()) applyDataInputOnlyGuard();
-    }, 40);
+    if (isDataInputOnlyUser()) setTimeout(applyDataInputOnlyGuard, 30);
   });
   setInterval(() => {
-    enhanceAttendanceGradeClass1To13();
     if (isDataInputOnlyUser()) applyDataInputOnlyGuard();
   }, 1200);
 })();
