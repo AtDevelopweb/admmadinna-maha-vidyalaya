@@ -3092,48 +3092,15 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
 </script>
 
 <script>
+<script>
 (function(){
-  function setupUniversalPrint(){
-    var title=document.getElementById('pageTitle');
-    var content=document.getElementById('content');
-    if(!title || !content) return;
-    var btn=document.getElementById('printAllTabsBtn');
-    if(!btn){
-      btn=document.createElement('button');
-      btn.id='printAllTabsBtn';
-      btn.type='button';
-      btn.textContent='🖨️ Print This Tab';
-      btn.style.cssText='margin:8px 0 0 12px;padding:9px 15px;border:0;border-radius:10px;background:#2864d7;color:#fff;font-weight:700;font-size:12px;vertical-align:middle;cursor:pointer;box-shadow:0 3px 8px rgba(40,100,215,.2)';
-      title.insertAdjacentElement('afterend',btn);
-      btn.addEventListener('click',function(){
-        var header=document.getElementById('printSchoolHeader');
-        if(!header){
-          header=document.createElement('div');
-          header.id='printSchoolHeader';
-          header.className='print-school-header'; header.style.justifyContent='center'; header.style.textAlign='center';
-          var logo=document.querySelector('#sidebar .crest, .sidebar .crest, img.crest');
-          var img=document.createElement('img');
-          if(logo && logo.src) img.src=logo.src;
-          img.alt='School Logo';
-          var text=document.createElement('div');
-          var name=document.createElement('h2');
-          name.textContent='අ/ධම්මදින්න ම.ව්.';
-          var sub=document.createElement('p');
-          sub.textContent='Galkulama  |  School Management System';
-          text.style.textAlign='center'; text.appendChild(name); text.appendChild(sub);
-          header.appendChild(img); header.appendChild(text);
-          content.insertBefore(header,content.firstChild);
-        }
-        var pageTitle=document.getElementById('pageTitle');
-        document.title=(pageTitle ? pageTitle.textContent.trim() : 'School Record')+' - අ/ධම්මදින්න ම.ව්.';
-        window.print();
-      });
-    }
+  // Print button eka dashboard eken saha hama taninma ain karala thiya ganna
+  function removePrintBtn(){
+    var btn = document.getElementById('printAllTabsBtn');
+    if(btn) btn.remove();
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupUniversalPrint);
-  else setupUniversalPrint();
-  var observer=new MutationObserver(setupUniversalPrint);
-  observer.observe(document.documentElement,{childList:true,subtree:true});
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', removePrintBtn);
+  else removePrintBtn();
 })();
 </script>
 
