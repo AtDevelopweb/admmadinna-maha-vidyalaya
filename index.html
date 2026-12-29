@@ -362,7 +362,7 @@ tr:last-child td{border-bottom:0}
  <header class="topbar">
   <div style="display:flex;gap:10px;align-items:center"><button class="btn-plain mobilemenu" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button><div><div class="crumb">අ/ධම්මදින්න ම.ව්. / <span id="crumb">Dashboard</span></div><h1 id="pageTitle">Dashboard</h1></div></div>
   <div class="actions">
-    <span class="status"><i class="dot"></i><span data-en="Firebase + Local Storage" data-si="Firebase + Local Storage">Firebase + Local Storage</span></span>
+    <span class="status"><i class="dot"></i><span data-en="Supabase + Local Storage" data-si="Supabase + Local Storage">Supabase + Local Storage</span></span>
     <button class="btn-soft" id="langBtn" onclick="toggleLang()">සිංහල</button>
     <button class="btn-danger" onclick="logout()" data-en="Logout" data-si="ඉවත් වන්න">Logout</button>
   </div>
@@ -567,7 +567,7 @@ function dashboard(c){Promise.all(stores.map(all)).then(data=>{
   const canTeachers = currentRole && ROLE_META[currentRole].allowed.includes('teachers');
   const canBackup = currentRole && ROLE_META[currentRole].allowed.includes('backup');
   c.innerHTML=`
-  <div id="cloudLocalStatus" data-state="connecting"><span class="sync-led"></span><span>Firebase + Local Storage</span><strong data-sync-label>Connecting Firebase...</strong><small data-sync-detail>IndexedDB + Local Storage</small><button class="btn-soft" style="margin-left:auto;padding:6px 10px" onclick="window.schoolFirebaseSync&&window.schoolFirebaseSync.syncNow()">↻ Sync Now</button></div>
+  <div id="cloudLocalStatus" data-state="connecting"><span class="sync-led"></span><span>Supabase + Local Storage</span><strong data-sync-label>Connecting Firebase...</strong><small data-sync-detail>IndexedDB + Local Storage</small><button class="btn-soft" style="margin-left:auto;padding:6px 10px" onclick="window.schoolFirebaseSync&&window.schoolFirebaseSync.syncNow()">↻ Sync Now</button></div>
   <div class="lookup-banner">
     <h2>🔎 ${t('Quick Student Lookup','ඉක්මන් සිසු තොරතුරු සෙවුම')}</h2>
     <p>${t('Enter student name or index / admission number to view full profile, attendance & exam results.','සිසුවාගේ නම හෝ ඇතුළත්/Index අංකය ඇතුළත් කර සියලුම තොරතුරු බලන්න.')}</p>
@@ -1480,16 +1480,59 @@ function init(){
 init();
 </script><!-- Firebase Realtime Database + IndexedDB multi-device sync -->
 <script>
-window.FIREBASE_CONFIG = {
- apiKey: "AIzaSyDNmxD5D8lnAXqCIN6BTaPEStg3AlQDEHM",
-  authDomain: "school-erp-32797.firebaseapp.com",
-  databaseURL: "https://school-erp-32797-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "school-erp-32797",
-  storageBucket: "school-erp-32797.firebasestorage.app",
-  messagingSenderId: "548701214709",
-  appId: "1:548701214709:web:9c73cea15adf60511eb2bc",
-  measurementId: "G-KJ8EBSBREM"
+const SUPABASE_CONFIG = {
+  url: "https://jnkfyljzbsojjsixmeqn.supabase.co",
+  key: "sb_publishable_IsNNdalVd2XGBc3QQFX6DA_yH_6aKu5",
+  table: "school_sync",
+  recordId: "dhammadinna_mv_school_sync_v30"
 };
+
+function sbHeaders() {
+  return {
+    "Content-Type": "application/json",
+    "apikey": SUPABASE_CONFIG.key,
+    "Authorization": `Bearer ${SUPABASE_CONFIG.key}`,
+    "Prefer": "resolution=merge-duplicates,return=representation"
+  };
+}
+
+// Cloud එකට data save / sync කරන්න
+async function saveToSupabase(payloadObj) {
+  const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.table}?on_conflict=id`;
+  const body = [{
+    id: SUPABASE_CONFIG.recordId,
+    data: payloadObj,
+    updated_at: new Date().toISOString()
+  }];
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: sbHeaders(),
+    body: JSON.stringify(body)
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Supabase save failed (${res.status}): ${errText}`);
+  }
+  return await res.json();
+}
+
+// Cloud එකෙන් data load කරන්න
+async function loadFromSupabase() {
+  const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.table}?id=eq.${encodeURIComponent(SUPABASE_CONFIG.recordId)}&select=data,updated_at`;
+  const res = await fetch(endpoint, {
+    method: "GET",
+    headers: sbHeaders()
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Supabase load failed (${res.status}): ${errText}`);
+  }
+  const rows = await res.json();
+  return rows.length > 0 ? rows[0].data : null;
+}
 </script>
 <style>
 #cloudLocalStatus{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:#f8fafc;border:1px solid #dbe5f0;border-radius:12px;padding:10px 14px;margin:0 0 16px;font-weight:700}
@@ -1573,39 +1616,105 @@ async function pushLocal(force=false){
   showStatus('connected','Firebase Connected','All school records synchronized. This device uses IndexedDB + Firebase.');
  }catch(err){console.error('Firebase write failed',err);showStatus('error','Firebase Error',err.message||String(err))}
 }
-window.schoolFirebaseSync={
- getStatus:()=>({...status}),
- syncNow:()=>pushLocal(true),
- refresh:()=>{if(typeof window.render==='function')window.render()}
+const SB_CONFIG = {
+  url: "https://jnkfyljzbsojjsixmeqn.supabase.co",
+  key: "sb_publishable_IsNNdalVd2XGBc3QQFX6DA_yH_6aKu5",
+  table: "school_sync",
+  recordId: "dhammadinna_mv_school_sync_v30"
 };
-onValue(ref(rtdb,'.info/connected'),async snap=>{
- connected=!!snap.val();
- if(!connected){showStatus('connecting','Connecting Firebase...','Local data remains available on this device.');return}
- showStatus('connecting','Firebase Connected','Checking cloud data...');
- try{
-  const {get}=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js");
-  const snapData=await get(rootRef), cloud=snapData.val();
-  if(!initialized){
-   if(cloud&&cloud.stores){await applyCloud(cloud);showStatus('connected','Firebase Connected','Cloud data loaded to this device.')}
-   else{initialized=true;await pushLocal(true);showStatus('connected','Firebase Connected','Initial local records uploaded to Firebase.')}
-   initialized=true;
-  }else showStatus('connected','Firebase Connected','Live synchronization is active.');
- }catch(err){console.error(err);showStatus('error','Firebase Error',err.message||String(err))}
-},err=>showStatus('error','Firebase Error',err.message||String(err)));
-onValue(rootRef,async snap=>{
- if(!connected)return;
- const cloud=snap.val();
- if(!cloud||!cloud.stores)return;
- if(!initialized){return}
- const hash=stable({stores:cloud.stores,local:cloud.local||{}});
- if(hash!==lastHash){
-  try{await applyCloud(cloud);showStatus('connected','Firebase Connected','Latest shared school data received.')}
-  catch(err){showStatus('error','Sync Error',err.message||String(err))}
- }
-},err=>showStatus('error','Firebase Read Error',err.message||String(err)));
-setInterval(()=>{if(connected&&initialized)pushLocal(false)},2500);
-window.addEventListener('online',()=>{if(connected)pushLocal(true)});
-</script>
+
+let connected = false;
+let initialized = false;
+let isSyncing = false;
+
+function sbHeaders() {
+  return {
+    "Content-Type": "application/json",
+    "apikey": SB_CONFIG.key,
+    "Authorization": `Bearer ${SB_CONFIG.key}`,
+    "Prefer": "resolution=merge-duplicates,return=representation"
+  };
+}
+
+async function sbFetchCloud() {
+  const url = `${SB_CONFIG.url}/rest/v1/${SB_CONFIG.table}?id=eq.${encodeURIComponent(SB_CONFIG.recordId)}&select=data,updated_at`;
+  const res = await fetch(url, { method: "GET", headers: sbHeaders() });
+  if (!res.ok) throw new Error(`Supabase GET ${res.status}: ${await res.text()}`);
+  const rows = await res.json();
+  return rows.length > 0 ? rows[0].data : null;
+}
+
+async function sbPushCloud(payloadObj) {
+  const url = `${SB_CONFIG.url}/rest/v1/${SB_CONFIG.table}?on_conflict=id`;
+  const body = [{
+    id: SB_CONFIG.recordId,
+    data: payloadObj,
+    updated_at: new Date().toISOString()
+  }];
+  const res = await fetch(url, {
+    method: "POST",
+    headers: sbHeaders(),
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(`Supabase POST ${res.status}: ${await res.text()}`);
+  return await res.json();
+}
+
+// ඔයාගේ app එකේ තියෙන pushLocal / applyCloud / stable functions එක්ක connect කරන wrapper එක
+async function syncWithSupabase(forcePush = false) {
+  if (isSyncing) return;
+  isSyncing = true;
+  try {
+    const cloud = await sbFetchCloud();
+    connected = true;
+
+    if (!initialized) {
+      if (cloud && cloud.stores) {
+        if (typeof applyCloud === "function") await applyCloud(cloud);
+        if (typeof stable === "function") {
+          lastHash = stable({ stores: cloud.stores, local: cloud.local || {} });
+        }
+        initialized = true;
+        showStatus("connected", "Supabase Connected", "Cloud data loaded to this device.");
+      } else {
+        initialized = true;
+        if (typeof pushLocal === "function") await pushLocal(true);
+        showStatus("connected", "Supabase Connected", "Initial local records uploaded to Supabase.");
+      }
+      return;
+    }
+
+    if (forcePush && typeof pushLocal === "function") {
+      await pushLocal(true);
+      showStatus("connected", "Supabase Connected", "Synced with Supabase.");
+      return;
+    }
+
+    if (cloud && cloud.stores && typeof stable === "function") {
+      const hash = stable({ stores: cloud.stores, local: cloud.local || {} });
+      if (hash !== lastHash) {
+        if (typeof applyCloud === "function") await applyCloud(cloud);
+        lastHash = hash;
+        showStatus("connected", "Supabase Connected", "Latest shared school data received.");
+      } else {
+        showStatus("connected", "Supabase Connected", "Live synchronization is active.");
+      }
+    } else {
+      showStatus("connected", "Supabase Connected", "Live synchronization is active.");
+    }
+  } catch (err) {
+    connected = false;
+    console.error("Supabase sync error:", err);
+    showStatus("error", "Supabase Error", err.message || String(err));
+  } finally {
+    isSyncing = false;
+  }
+}
+
+window.schoolFirebaseSync = {
+  getStatus: () => ({ ...(typeof status !== "undefined" ? status : { connected }) }),
+  syncNow: async () => {
+    showStatus("connecting", "Connecting Supabase...", "Syncing data
 <!-- Silent Right-Click & DevTools Shortcut Disable -->
 <script>
   document.addEventListener('contextmenu', function(e) {
@@ -3093,48 +3202,434 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
 
 <script>
 (function(){
-  function setupUniversalPrint(){
-    var title=document.getElementById('pageTitle');
-    var content=document.getElementById('content');
-    if(!title || !content) return;
-    var btn=document.getElementById('printAllTabsBtn');
-    if(!btn){
-      btn=document.createElement('button');
-      btn.id='printAllTabsBtn';
-      btn.type='button';
-      btn.textContent='🖨️ Print This Tab';
-      btn.style.cssText='margin:8px 0 0 12px;padding:9px 15px;border:0;border-radius:10px;background:#2864d7;color:#fff;font-weight:700;font-size:12px;vertical-align:middle;cursor:pointer;box-shadow:0 3px 8px rgba(40,100,215,.2)';
-      title.insertAdjacentElement('afterend',btn);
-      btn.addEventListener('click',function(){
-        var header=document.getElementById('printSchoolHeader');
-        if(!header){
-          header=document.createElement('div');
-          header.id='printSchoolHeader';
-          header.className='print-school-header'; header.style.justifyContent='center'; header.style.textAlign='center';
-          var logo=document.querySelector('#sidebar .crest, .sidebar .crest, img.crest');
-          var img=document.createElement('img');
-          if(logo && logo.src) img.src=logo.src;
-          img.alt='School Logo';
-          var text=document.createElement('div');
-          var name=document.createElement('h2');
-          name.textContent='අ/ධම්මදින්න ම.ව්.';
-          var sub=document.createElement('p');
-          sub.textContent='Galkulama  |  School Management System';
-          text.style.textAlign='center'; text.appendChild(name); text.appendChild(sub);
-          header.appendChild(img); header.appendChild(text);
-          content.insertBefore(header,content.firstChild);
-        }
-        var pageTitle=document.getElementById('pageTitle');
-        document.title=(pageTitle ? pageTitle.textContent.trim() : 'School Record')+' - අ/ධම්මදින්න ම.ව්.';
-        window.print();
-      });
+  const CUSTOM_USERS_KEY = 'dhamma_custom_users_v1';
+  const CUSTOM_SESSION_KEY = 'dhamma_custom_user_session_v1';
+
+  let activeCustomUser = null;
+  let editingCustomUserId = null;
+
+  function loadCustomUsers(){
+    try {
+      const raw = JSON.parse(localStorage.getItem(CUSTOM_USERS_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch { return []; }
+  }
+
+  function saveCustomUsersList(list){
+    localStorage.setItem(CUSTOM_USERS_KEY, JSON.stringify(list));
+    if (window.schoolFirebaseSync && typeof window.schoolFirebaseSync.syncNow === 'function') {
+      try { window.schoolFirebaseSync.syncNow(); } catch {}
     }
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupUniversalPrint);
-  else setupUniversalPrint();
-  var observer=new MutationObserver(setupUniversalPrint);
-  observer.observe(document.documentElement,{childList:true,subtree:true});
+
+  function getAvailablePages(){
+    const list = [];
+    const seen = new Set();
+    document.querySelectorAll('#nav button[data-page]').forEach(btn => {
+      const page = (btn.dataset.page || '').trim();
+      if (!page || seen.has(page)) return;
+      seen.add(page);
+      const label = (typeof titleFor === 'function' ? titleFor(page) : '') || btn.textContent.replace(/\s+/g, ' ').trim() || page;
+      list.push({ page, label });
+    });
+    return list;
+  }
+
+  function getUserAllowedPages(user){
+    if (!user) return [];
+    if (Array.isArray(user.allowedPages) && user.allowedPages.length) {
+      return user.allowedPages;
+    }
+    const baseRole = user.baseRole || 'teacher';
+    return (window.ROLE_META && ROLE_META[baseRole] && ROLE_META[baseRole].allowed) ? ROLE_META[baseRole].allowed : ['dashboard'];
+  }
+
+  function isDataInputOnlyUser(){
+    return !!(activeCustomUser && activeCustomUser.baseRole === 'data_input');
+  }
+
+  function applyDataInputOnlyGuard(){
+    const isDIO = isDataInputOnlyUser();
+    document.body.classList.toggle('role-data-input-only', isDIO);
+    if (!isDIO) return;
+
+    const mainArea = document.querySelector('#content, .content, main') || document.body;
+    mainArea.querySelectorAll('button, a.btn, [role="button"]').forEach(el => {
+      if (el.closest('#sidebar, #nav, .topbar, .role-pill, #loginOverlay, #customUserMgmtMount')) return;
+      const txt = (el.textContent || '').trim().toLowerCase();
+      const actionAttr = ((el.dataset.action || el.getAttribute('onclick') || '') + ' ' + el.className).toLowerCase();
+      const isDestructiveOrEdit =
+        /\b(delete|remove|del|destroy|wipe|clear all)\b/.test(txt) ||
+        /\b(delete|remove|del|destroy)\b/.test(actionAttr) ||
+        el.classList.contains('btn-danger') ||
+        /\b(edit|modify|update)\b/.test(txt);
+      if (isDestructiveOrEdit) {
+        el.disabled = true;
+        el.style.opacity = '0.35';
+        el.style.pointerEvents = 'none';
+        el.title = 'Data Input Only: Edit/Delete disabled';
+      }
+    });
+  }
+
+  function ensureLoginFormFields(){
+    const overlay = document.getElementById('loginOverlay');
+    if (!overlay) return;
+    if (document.getElementById('customLoginUser')) return;
+
+    const pinInput = overlay.querySelector('#loginPin, input[type="password"], .pin-box, .pin-inputs');
+    const targetAnchor = pinInput ? (pinInput.closest('.field') || pinInput.parentElement) : overlay.querySelector('button[type="submit"], .login-btn, form button');
+    if (!targetAnchor || !targetAnchor.parentElement) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'customUserLoginBox';
+    wrap.style.cssText = 'margin:10px 0;text-align:left;width:100%;';
+    wrap.innerHTML = `
+      <label for="customLoginUser" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:#334155;">
+        ${typeof t === 'function' ? t('Username (Optional for Role PIN)', 'Username (Role PIN සඳහා හිස්ව තබන්න)') : 'Username'}
+      </label>
+      <input type="text" id="customLoginUser" placeholder="${typeof t === 'function' ? t('Enter username for custom user account', 'Custom user account සඳහා username ලියන්න') : 'Username'}" autocomplete="username" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;">
+    `;
+    targetAnchor.parentElement.insertBefore(wrap, targetAnchor);
+  }
+
+  function formatRoleLabel(baseRole){
+    if (baseRole === 'data_input') return 'Data Input Only';
+    if (baseRole === 'principal') return 'Principal';
+    if (baseRole === 'student') return 'View Only';
+    if (baseRole === 'admin') return 'Admin';
+    return 'Teacher / Staff';
+  }
+
+  function renderUserManagementSection(){
+    const mainArea = document.getElementById('content') || document.querySelector('#content, .content, main');
+    if (!mainArea) return;
+
+    const isAdminNow = !activeCustomUser && (window.currentRole === 'admin' || sessionStorage.getItem('dhamma_role') === 'admin');
+    const isSettingsPage = (window.currentPage === 'settings') || /save pins|pin අංක සුරකින්න|login pin management/i.test(mainArea.textContent || '');
+
+    let host = document.getElementById('customUserMgmtMount');
+    if (!isAdminNow || !isSettingsPage) {
+      if (host) host.remove();
+      return;
+    }
+
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'customUserMgmtMount';
+      const panel = mainArea.querySelector('.panel') || mainArea;
+      panel.appendChild(host);
+    }
+
+    const pages = getAvailablePages();
+    const users = loadCustomUsers();
+    const editing = editingCustomUserId ? users.find(u => u.id === editingCustomUserId) : null;
+    const selectedPages = editing ? (editing.allowedPages || []) : ['dashboard', 'lookup'];
+    const currentBaseRole = editing ? (editing.baseRole || 'teacher') : 'teacher';
+
+    host.innerHTML = `
+      <hr style="border:0;border-top:1px solid var(--line, #e2e8f0);margin:24px 0">
+      <h3>${typeof t === 'function' ? t('Custom User Accounts & Tab Permissions', 'User Accounts & Tab අවසර (Username / Password)') : 'User Accounts & Tab Permissions'}</h3>
+      <p class="muted" style="font-size:12px;margin-top:4px;">
+        ${typeof t === 'function' ? t('Create individual user accounts with custom passwords and select which tabs they can open.', 'එක් එක් පරිශීලකයාට Username, Password සහ ඔවුන්ට පෙනිය යුතු Tabs පමණක් තෝරා දෙන්න.') : ''}
+      </p>
+
+      <div class="formgrid" style="margin-top:12px;max-width:780px;">
+        <div class="field">
+          <label>${typeof t === 'function' ? t('Full Name', 'සම්පූර්ණ නම') : 'Full Name'}</label>
+          <input type="text" id="cuFullName" value="${typeof esc === 'function' ? esc(editing ? editing.fullName : '') : (editing ? editing.fullName : '')}" placeholder="උදා: සුනිල් පෙරේරා">
+        </div>
+        <div class="field">
+          <label>Username</label>
+          <input type="text" id="cuUsername" value="${typeof esc === 'function' ? esc(editing ? editing.username : '') : (editing ? editing.username : '')}" placeholder="උදා: sunil.clerk">
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="text" id="cuPassword" value="${typeof esc === 'function' ? esc(editing ? editing.password : '') : (editing ? editing.password : '')}" placeholder="Password">
+        </div>
+        <div class="field">
+          <label>${typeof t === 'function' ? t('Access Level / Base Role', 'Role මට්ටම') : 'Access Level / Base Role'}</label>
+          <select id="cuBaseRole">
+            <option value="teacher" ${currentBaseRole==='teacher'?'selected':''}>Teacher / Staff</option>
+            <option value="data_input" ${currentBaseRole==='data_input'?'selected':''}>Data Input Only</option>
+            <option value="principal" ${currentBaseRole==='principal'?'selected':''}>Principal / Vice Principal</option>
+            <option value="student" ${currentBaseRole==='student'?'selected':''}>View Only (Student / Parent)</option>
+            <option value="admin" ${currentBaseRole==='admin'?'selected':''}>Admin Assistant</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label>${typeof t === 'function' ? t('Allowed Tabs (Check tabs this user can access)', 'අවසර ඇති Tabs තෝරන්න') : 'Allowed Tabs'}</label>
+          <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-soft" style="padding:4px 10px;font-size:11px;" onclick="window.__cuSelectAllTabs(true)">Select All</button>
+            <button type="button" class="btn-plain" style="padding:4px 10px;font-size:11px;" onclick="window.__cuSelectAllTabs(false)">Clear All</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;padding:10px;border:1px solid var(--line, #e2e8f0);border-radius:10px;">
+            ${pages.map(p => `
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;margin:0;">
+                <input type="checkbox" class="cu-page-chk" value="${p.page}" ${selectedPages.includes(p.page) ? 'checked' : ''}>
+                <span>${p.label}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+        <button type="button" class="btn-primary" onclick="window.__cuSaveUser()">
+          ${editing ? 'Update User' : 'Save User Account'}
+        </button>
+        ${editing ? `<button type="button" class="btn-plain" onclick="window.__cuCancelEdit()">Cancel Edit</button>` : ''}
+      </div>
+
+      <div class="tablewrap" style="margin-top:18px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Username</th>
+              <th>Password</th>
+              <th>Role</th>
+              <th>Tabs</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${!users.length ? `<tr><td colspan="7" class="empty">No custom user accounts created yet.</td></tr>` : users.map(u => `
+              <tr>
+                <td><strong>${u.fullName || '-'}</strong></td>
+                <td><code>${u.username}</code></td>
+                <td><code>${u.password}</code></td>
+                <td>${formatRoleLabel(u.baseRole)}</td>
+                <td>${(u.allowedPages || []).length} tabs</td>
+                <td>${u.active === false ? 'Disabled' : 'Active'}</td>
+                <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-soft" style="padding:4px 8px;font-size:11px;" onclick="window.__cuEdit('${u.id}')">Edit</button>
+                  <button type="button" class="btn-plain" style="padding:4px 8px;font-size:11px;" onclick="window.__cuToggle('${u.id}')">${u.active === false ? 'Enable' : 'Disable'}</button>
+                  <button type="button" class="btn-danger" style="padding:4px 8px;font-size:11px;" onclick="window.__cuDelete('${u.id}')">Delete</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  window.__cuSelectAllTabs = function(checked){
+    document.querySelectorAll('.cu-page-chk').forEach(c => { c.checked = checked; });
+  };
+
+  window.__cuSaveUser = function(){
+    const fullName = (document.getElementById('cuFullName').value || '').trim();
+    const username = (document.getElementById('cuUsername').value || '').trim();
+    const password = (document.getElementById('cuPassword').value || '').trim();
+    const baseRole = document.getElementById('cuBaseRole').value || 'teacher';
+    const allowedPages = Array.from(document.querySelectorAll('.cu-page-chk:checked')).map(c => c.value);
+
+    if (!username || !password) {
+      alert(typeof t === 'function' ? t('Please enter both Username and Password.', 'කරුණාකර Username සහ Password ඇතුලත් කරන්න.') : 'Username and Password required');
+      return;
+    }
+
+    const list = loadCustomUsers();
+    const duplicate = list.find(u => String(u.username || '').toLowerCase() === username.toLowerCase() && u.id !== editingCustomUserId);
+    if (duplicate) {
+      alert(typeof t === 'function' ? t('This username already exists.', 'මෙම Username එක දැනටමත් පවතී.') : 'Username exists');
+      return;
+    }
+
+    const payload = {
+      id: editingCustomUserId || ('cu_' + Date.now()),
+      fullName: fullName || username,
+      username,
+      password,
+      baseRole,
+      readOnly: baseRole === 'student',
+      allowedPages,
+      active: true
+    };
+
+    if (editingCustomUserId) {
+      const idx = list.findIndex(u => u.id === editingCustomUserId);
+      if (idx > -1) list[idx] = Object.assign({}, list[idx], payload);
+    } else {
+      list.push(payload);
+    }
+
+    editingCustomUserId = null;
+    saveCustomUsersList(list);
+    renderUserManagementSection();
+    if (typeof toast === 'function') toast(typeof t === 'function' ? t('User account saved', 'User Account සුරකින ලදී') : 'Saved');
+  };
+
+  window.__cuEdit = function(id){
+    editingCustomUserId = id;
+    renderUserManagementSection();
+  };
+
+  window.__cuCancelEdit = function(){
+    editingCustomUserId = null;
+    renderUserManagementSection();
+  };
+
+  window.__cuToggle = function(id){
+    const list = loadCustomUsers();
+    const item = list.find(u => u.id === id);
+    if (!item) return;
+    item.active = (item.active === false) ? true : false;
+    saveCustomUsersList(list);
+    renderUserManagementSection();
+  };
+
+  window.__cuDelete = function(id){
+    if (!confirm('Delete this user account?')) return;
+    saveCustomUsersList(loadCustomUsers().filter(u => u.id !== id));
+    if (editingCustomUserId === id) editingCustomUserId = null;
+    renderUserManagementSection();
+  };
+
+  function installHooks(){
+    // Hook attemptLogin once available
+    if (typeof window.attemptLogin === 'function' && !window.attemptLogin.__cuWrapped) {
+      const origAttemptLogin = window.attemptLogin;
+      const wrappedLogin = function(e){
+        const uEl = document.getElementById('customLoginUser');
+        const pinEl = document.getElementById('loginPin');
+        const errEl = document.getElementById('loginErr');
+        const username = (uEl ? uEl.value : '').trim();
+        const secret = (pinEl ? pinEl.value : '').trim();
+
+        if (username) {
+          if (e && e.preventDefault) e.preventDefault();
+          const users = loadCustomUsers();
+          const found = users.find(u => String(u.username || '').toLowerCase() === username.toLowerCase());
+          if (!found || String(found.password || '') !== secret) {
+            if (errEl) errEl.textContent = typeof t === 'function' ? t('Invalid username or password.', 'වැරදි Username හෝ Password එකකි.') : 'Invalid username or password.';
+            if (pinEl) { pinEl.value = ''; pinEl.focus(); }
+            return;
+          }
+          if (found.active === false) {
+            if (errEl) errEl.textContent = typeof t === 'function' ? t('This account is disabled.', 'මෙම ගිණුම Disable කර ඇත.') : 'Account disabled.';
+            return;
+          }
+
+          activeCustomUser = found;
+          sessionStorage.setItem(CUSTOM_SESSION_KEY, JSON.stringify({ id: found.id, username: found.username }));
+          window.currentRole = (found.baseRole === 'data_input') ? 'teacher' : (found.baseRole || 'teacher');
+          if (typeof currentRole !== 'undefined') currentRole = window.currentRole;
+          sessionStorage.setItem('dhamma_role', window.currentRole);
+
+          if (errEl) errEl.textContent = '';
+          if (uEl) uEl.value = '';
+          if (pinEl) pinEl.value = '';
+          const ov = document.getElementById('loginOverlay');
+          if (ov) ov.classList.add('hidden');
+          if (typeof window.applyRoleUI === 'function') window.applyRoleUI();
+          const allowed = getUserAllowedPages(found);
+          const startPage = allowed.includes('dashboard') ? 'dashboard' : (allowed[0] || 'lookup');
+          if (typeof window.go === 'function') window.go(startPage);
+          if (typeof toast === 'function') {
+            toast(`${found.fullName || found.username} (${formatRoleLabel(found.baseRole)})`);
+          }
+          return;
+        }
+
+        activeCustomUser = null;
+        sessionStorage.removeItem(CUSTOM_SESSION_KEY);
+        const res = origAttemptLogin.apply(this, arguments);
+        window.currentRole = (typeof currentRole !== 'undefined') ? currentRole : window.currentRole;
+        return res;
+      };
+      wrappedLogin.__cuWrapped = true;
+      window.attemptLogin = wrappedLogin;
+    }
+
+    // Hook applyRoleUI once available
+    if (typeof window.applyRoleUI === 'function' && !window.applyRoleUI.__cuWrapped) {
+      const origApplyRoleUI = window.applyRoleUI;
+      const wrappedApply = function(){
+        const res = origApplyRoleUI.apply(this, arguments);
+        window.currentRole = (typeof currentRole !== 'undefined') ? currentRole : window.currentRole;
+        if (activeCustomUser && window.currentRole) {
+          const allowed = getUserAllowedPages(activeCustomUser);
+          const isDIO = activeCustomUser.baseRole === 'data_input';
+          const isRO = activeCustomUser.readOnly === true || activeCustomUser.baseRole === 'student';
+          document.body.classList.toggle('role-readonly', isRO);
+          document.body.classList.toggle('role-data-input-only', isDIO);
+          if (typeof currentPage !== 'undefined' && !allowed.includes(currentPage)) {
+            currentPage = allowed[0] || 'dashboard';
+            window.currentPage = currentPage;
+          }
+          const pill = document.getElementById('rolePill');
+          if (pill) {
+            const icon = isDIO ? '⌨️' : ((window.ROLE_META && ROLE_META[activeCustomUser.baseRole] && ROLE_META[activeCustomUser.baseRole].icon) || '👤');
+            pill.innerHTML = `<span>${icon}</span><div>${activeCustomUser.fullName || activeCustomUser.username} <small style="opacity:.8">(${formatRoleLabel(activeCustomUser.baseRole)})</small></div>`;
+          }
+          document.querySelectorAll('#nav button[data-page]').forEach(btn => {
+            btn.classList.toggle('hidden', !allowed.includes(btn.dataset.page));
+          });
+          applyDataInputOnlyGuard();
+        }
+        return res;
+      };
+      wrappedApply.__cuWrapped = true;
+      window.applyRoleUI = wrappedApply;
+    }
+
+    // Hook go once available
+    if (typeof window.go === 'function' && !window.go.__cuWrapped) {
+      const origGo = window.go;
+      const wrappedGo = function(page){
+        if (activeCustomUser) {
+          const allowed = getUserAllowedPages(activeCustomUser);
+          if (!allowed.includes(page)) {
+            if (typeof toast === 'function') toast(typeof t === 'function' ? t('Access restricted for this user account', 'මෙම User Account එකට මෙම Tab එකට අවසර නැත') : 'Access restricted');
+            return;
+          }
+        }
+        const res = origGo.apply(this, arguments);
+        window.currentPage = (typeof currentPage !== 'undefined') ? currentPage : page;
+        applyDataInputOnlyGuard();
+        renderUserManagementSection();
+        return res;
+      };
+      wrappedGo.__cuWrapped = true;
+      window.go = wrappedGo;
+    }
+  }
+
+  // Restore custom session
+  try {
+    const sess = JSON.parse(sessionStorage.getItem(CUSTOM_SESSION_KEY) || 'null');
+    if (sess && sess.id) {
+      const found = loadCustomUsers().find(u => u.id === sess.id && u.active !== false);
+      if (found) {
+        activeCustomUser = found;
+        window.currentRole = (found.baseRole === 'data_input') ? 'teacher' : (found.baseRole || 'teacher');
+        if (typeof currentRole !== 'undefined') currentRole = window.currentRole;
+        sessionStorage.setItem('dhamma_role', window.currentRole);
+      }
+    }
+  } catch {}
+
+  // Watch DOM changes so Username box & Settings User section always appear reliably
+  const observer = new MutationObserver(() => {
+    installHooks();
+    ensureLoginFormFields();
+    renderUserManagementSection();
+    applyDataInputOnlyGuard();
+  });
+
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(() => {
+    installHooks();
+    ensureLoginFormFields();
+    renderUserManagementSection();
+    applyDataInputOnlyGuard();
+  }, 600);
 })();
 </script>
+
 
 </body></html>
