@@ -3186,7 +3186,7 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
   }
 
   function shouldHideActionButton(el){
-    if (!el || el.closest('#sidebar, #nav, .topbar, .role-pill, #loginOverlay, #customUserMgmtMount, #ymFilterBar')) {
+    if (!el || el.closest('#sidebar, #nav, .topbar, .role-pill, #loginOverlay, #customUserMgmtMount')) {
       return false;
     }
 
@@ -3280,7 +3280,6 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
   function enhanceAttendanceGradeClass1To13(){
     const candidates = Array.from(document.querySelectorAll('select'));
     candidates.forEach(sel => {
-      if (sel.closest('#ymFilterBar')) return;
       const fieldBox = sel.closest('.field, .form-group, .input-group, div');
       const labelEl = fieldBox ? fieldBox.querySelector('label') : null;
       const labelText = ((labelEl ? labelEl.textContent : '') + ' ' + (sel.name || '') + ' ' + (sel.id || '')).toLowerCase();
@@ -3295,175 +3294,12 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
         /\bgrade\b/.test(labelText) ||
         (firstOptText.includes('select...') && labelText.includes('grade'));
 
-      if (isClassSelect || isGradeSelect) {
+      if (isClassSelect) {
+        populate1To13Select(sel, '');
+      } else if (isGradeSelect) {
         populate1To13Select(sel, '');
       }
     });
-  }
-
-  // ===== Year + Month Table Filter Bar (Works on Exam Results & all other tables) =====
-  const ymState = {}; // keyed by page name so each tab remembers its selected year/month
-
-  function getActivePageKey(){
-    return String(window.currentPage || (typeof currentPage !== 'undefined' ? currentPage : 'default'));
-  }
-
-  function getMonthNames(){
-    return [
-      { v: '01', label: '01 - Jan / ජන' },
-      { v: '02', label: '02 - Feb / පෙබ' },
-      { v: '03', label: '03 - Mar / මාර්තු' },
-      { v: '04', label: '04 - Apr / අප්‍රේල්' },
-      { v: '05', label: '05 - May / මැයි' },
-      { v: '06', label: '06 - Jun / ජූනි' },
-      { v: '07', label: '07 - Jul / ජූලි' },
-      { v: '08', label: '08 - Aug / අගෝ' },
-      { v: '09', label: '09 - Sep / සැප්' },
-      { v: '10', label: '10 - Oct / ඔක්' },
-      { v: '11', label: '11 - Nov / නොවැ' },
-      { v: '12', label: '12 - Dec / දෙසැ' }
-    ];
-  }
-
-  function rowMatchesYearMonth(tr, selYear, selMonth){
-    if (!selYear && !selMonth) return true;
-    const text = (tr.textContent || '').trim();
-    if (!text) return true;
-
-    let yearOk = !selYear;
-    let monthOk = !selMonth;
-
-    // 1. Check Year match (YYYY)
-    if (selYear) {
-      const yearRe = new RegExp('\\b' + selYear + '\\b');
-      yearOk = yearRe.test(text);
-    }
-
-    // 2. Check Month match from common date formats or month names
-    if (selMonth) {
-      const mNum = parseInt(selMonth, 10);
-      const mPad = selMonth;
-      const monthNames = ['', 'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-      const mName = monthNames[mNum];
-
-      // YYYY-MM-DD or YYYY/MM/DD
-      const isoRe = new RegExp('\\b\\d{4}[-/]0?' + mNum + '[-/]\\d{1,2}\\b');
-      // DD/MM/YYYY or MM/DD/YYYY (check either position if unambiguous or matches)
-      const dmyRe = new RegExp('\\b\\d{1,2}[-/]0?' + mNum + '[-/]\\d{4}\\b');
-      const mdyRe = new RegExp('\\b0?' + mNum + '[-/]\\d{1,2}[-/]\\d{4}\\b');
-      // Month name (e.g. Jan, January, Dec, December)
-      const nameRe = new RegExp('\\b' + mName + '[a-z]*\\b', 'i');
-
-      if (isoRe.test(text) || dmyRe.test(text) || mdyRe.test(text) || nameRe.test(text)) {
-        monthOk = true;
-      } else {
-        // Fallback: if Term/Month column has padded month like "2026-12"
-        const ymRe = new RegExp('\\b\\d{4}[-/]' + mPad + '\\b');
-        monthOk = ymRe.test(text);
-      }
-    }
-
-    return yearOk && monthOk;
-  }
-
-  function applyYearMonthFilter(){
-    const mainArea = document.getElementById('content') || document.querySelector('#content, .content, main');
-    if (!mainArea) return;
-    const key = getActivePageKey();
-    const st = ymState[key] || { year: '', month: '' };
-
-    mainArea.querySelectorAll('table').forEach(table => {
-      if (table.closest('#customUserMgmtMount')) return;
-      const tbody = table.querySelector('tbody');
-      if (!tbody) return;
-      const rows = Array.from(tbody.querySelectorAll('tr'));
-      rows.forEach(tr => {
-        if (tr.querySelector('.empty, td[colspan]')) return;
-        const ok = rowMatchesYearMonth(tr, st.year, st.month);
-        if (ok) {
-          if (tr.dataset.ymHidden === '1') {
-            tr.style.removeProperty('display');
-            delete tr.dataset.ymHidden;
-          }
-        } else {
-          tr.style.setProperty('display', 'none', 'important');
-          tr.dataset.ymHidden = '1';
-        }
-      });
-    });
-  }
-
-  function ensureYearMonthFilterBar(){
-    const mainArea = document.getElementById('content') || document.querySelector('#content, .content, main');
-    if (!mainArea) return;
-
-    const table = Array.from(mainArea.querySelectorAll('table')).find(tb => !tb.closest('#customUserMgmtMount'));
-    const key = getActivePageKey();
-
-    if (!table || key === 'settings' || key === 'dashboard') {
-      const old = document.getElementById('ymFilterBar');
-      if (old) old.remove();
-      return;
-    }
-
-    const st = ymState[key] || (ymState[key] = { year: '', month: '' });
-
-    let bar = document.getElementById('ymFilterBar');
-    if (bar && bar.dataset.pageKey === key) {
-      applyYearMonthFilter();
-      return;
-    }
-    if (bar) bar.remove();
-
-    bar = document.createElement('div');
-    bar.id = 'ymFilterBar';
-    bar.dataset.pageKey = key;
-    bar.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 12px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;';
-
-    const currentYear = new Date().getFullYear();
-    const yearOpts = ['<option value="">All Years (සියලු අවුරුදු)</option>'];
-    for (let y = currentYear + 2; y >= 2020; y--) {
-      yearOpts.push(`<option value="${y}" ${st.year===String(y)?'selected':''}>${y}</option>`);
-    }
-
-    const monthOpts = ['<option value="">All Months (සියලු මාස)</option>'].concat(
-      getMonthNames().map(m => `<option value="${m.v}" ${st.month===m.v?'selected':''}>${m.label}</option>`)
-    );
-
-    bar.innerHTML = `
-      <span style="font-size:12px;font-weight:700;color:#334155;">Filter:</span>
-      <select id="ymYearSel" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;">
-        ${yearOpts.join('')}
-      </select>
-      <select id="ymMonthSel" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;">
-        ${monthOpts.join('')}
-      </select>
-      <button type="button" id="ymClearBtn" class="btn-plain" style="padding:6px 10px;font-size:12px;">Clear</button>
-    `;
-
-    // Place right above the table wrapper (below search bar)
-    const tableWrap = table.closest('.tablewrap') || table;
-    if (tableWrap.parentElement) {
-      tableWrap.parentElement.insertBefore(bar, tableWrap);
-    }
-
-    bar.querySelector('#ymYearSel').addEventListener('change', e => {
-      st.year = e.target.value;
-      applyYearMonthFilter();
-    });
-    bar.querySelector('#ymMonthSel').addEventListener('change', e => {
-      st.month = e.target.value;
-      applyYearMonthFilter();
-    });
-    bar.querySelector('#ymClearBtn').addEventListener('click', () => {
-      st.year = '';
-      st.month = '';
-      bar.querySelector('#ymYearSel').value = '';
-      bar.querySelector('#ymMonthSel').value = '';
-      applyYearMonthFilter();
-    });
-
-    applyYearMonthFilter();
   }
 
   function hideStudentParentBox(){
@@ -3822,7 +3658,6 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
         window.currentPage = (typeof currentPage !== 'undefined') ? currentPage : page;
         applyDataInputOnlyGuard();
         enhanceAttendanceGradeClass1To13();
-        ensureYearMonthFilterBar();
         renderUserManagementSection(false);
         return res;
       };
@@ -3859,7 +3694,6 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
     installHooks();
     ensureLoginFormFields();
     enhanceAttendanceGradeClass1To13();
-    ensureYearMonthFilterBar();
     renderUserManagementSection(false);
     applyDataInputOnlyGuard();
   }
@@ -3873,16 +3707,11 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
   document.addEventListener('click', () => {
     setTimeout(() => {
       enhanceAttendanceGradeClass1To13();
-      ensureYearMonthFilterBar();
       if (isDataInputOnlyUser()) applyDataInputOnlyGuard();
     }, 40);
   });
-  document.addEventListener('input', () => {
-    setTimeout(applyYearMonthFilter, 60);
-  });
   setInterval(() => {
     enhanceAttendanceGradeClass1To13();
-    ensureYearMonthFilterBar();
     if (isDataInputOnlyUser()) applyDataInputOnlyGuard();
   }, 1200);
 })();
