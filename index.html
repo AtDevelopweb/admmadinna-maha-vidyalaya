@@ -3092,16 +3092,630 @@ document.addEventListener('DOMContentLoaded', renderPRTable);
 </script>
 
 <script>
-<script>
 (function(){
-  // Print button eka dashboard eken saha hama taninma ain karala thiya ganna
-  function removePrintBtn(){
-    var btn = document.getElementById('printAllTabsBtn');
-    if(btn) btn.remove();
+  function setupUniversalPrint(){
+    var title=document.getElementById('pageTitle');
+    var content=document.getElementById('content');
+    if(!title || !content) return;
+    var btn=document.getElementById('printAllTabsBtn');
+    if(!btn){
+      btn=document.createElement('button');
+      btn.id='printAllTabsBtn';
+      btn.type='button';
+      btn.textContent='🖨️ Print This Tab';
+      btn.style.cssText='margin:8px 0 0 12px;padding:9px 15px;border:0;border-radius:10px;background:#2864d7;color:#fff;font-weight:700;font-size:12px;vertical-align:middle;cursor:pointer;box-shadow:0 3px 8px rgba(40,100,215,.2)';
+      title.insertAdjacentElement('afterend',btn);
+      btn.addEventListener('click',function(){
+        var header=document.getElementById('printSchoolHeader');
+        if(!header){
+          header=document.createElement('div');
+          header.id='printSchoolHeader';
+          header.className='print-school-header'; header.style.justifyContent='center'; header.style.textAlign='center';
+          var logo=document.querySelector('#sidebar .crest, .sidebar .crest, img.crest');
+          var img=document.createElement('img');
+          if(logo && logo.src) img.src=logo.src;
+          img.alt='School Logo';
+          var text=document.createElement('div');
+          var name=document.createElement('h2');
+          name.textContent='අ/ධම්මදින්න ම.ව්.';
+          var sub=document.createElement('p');
+          sub.textContent='Galkulama  |  School Management System';
+          text.style.textAlign='center'; text.appendChild(name); text.appendChild(sub);
+          header.appendChild(img); header.appendChild(text);
+          content.insertBefore(header,content.firstChild);
+        }
+        var pageTitle=document.getElementById('pageTitle');
+        document.title=(pageTitle ? pageTitle.textContent.trim() : 'School Record')+' - අ/ධම්මදින්න ම.ව්.';
+        window.print();
+      });
+    }
   }
-  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', removePrintBtn);
-  else removePrintBtn();
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setupUniversalPrint);
+  else setupUniversalPrint();
+  var observer=new MutationObserver(setupUniversalPrint);
+  observer.observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
+
+<script>
+(function(){
+  const CUSTOM_USERS_KEY = 'dhamma_custom_users_v1';
+  const CUSTOM_SESSION_KEY = 'dhamma_custom_user_session_v1';
+
+  let activeCustomUser = null;
+  let editingCustomUserId = null;
+
+  function loadCustomUsers(){
+    try {
+      const raw = JSON.parse(localStorage.getItem(CUSTOM_USERS_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch { return []; }
+  }
+
+  function saveCustomUsersList(list){
+    localStorage.setItem(CUSTOM_USERS_KEY, JSON.stringify(list));
+    if (window.schoolFirebaseSync && typeof window.schoolFirebaseSync.syncNow === 'function') {
+      try { window.schoolFirebaseSync.syncNow(); } catch {}
+    }
+  }
+
+  function getAvailablePages(){
+    const list = [];
+    const seen = new Set();
+    document.querySelectorAll('#nav button[data-page]').forEach(btn => {
+      const page = (btn.dataset.page || '').trim();
+      if (!page || seen.has(page)) return;
+      seen.add(page);
+      const label = (typeof titleFor === 'function' ? titleFor(page) : '') || btn.textContent.replace(/\s+/g, ' ').trim() || page;
+      list.push({ page, label });
+    });
+    return list;
+  }
+
+  function getUserAllowedPages(user){
+    if (!user) return [];
+    if (Array.isArray(user.allowedPages) && user.allowedPages.length) {
+      return user.allowedPages;
+    }
+    const baseRole = user.baseRole || 'teacher';
+    return (window.ROLE_META && ROLE_META[baseRole] && ROLE_META[baseRole].allowed) ? ROLE_META[baseRole].allowed : ['dashboard'];
+  }
+
+  function isDataInputOnlyUser(){
+    return !!(activeCustomUser && activeCustomUser.baseRole === 'data_input');
+  }
+
+  function shouldHideActionButton(el){
+    if (!el || el.closest('#sidebar, #nav, .topbar, .role-pill, #loginOverlay, #customUserMgmtMount')) {
+      return false;
+    }
+
+    const titleAttr = (el.getAttribute('title') || el.getAttribute('aria-label') || '').toLowerCase();
+    const onclickAttr = (el.getAttribute('onclick') || '').toLowerCase();
+    const dataAction = (el.dataset.action || '').toLowerCase();
+    const cls = (typeof el.className === 'string' ? el.className : '').toLowerCase();
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const hasSvgOrIcon = !!el.querySelector('svg, i, span');
+
+    if (/\b(view|preview|inspect|details|eye)\b/.test(titleAttr + ' ' + onclickAttr + ' ' + dataAction + ' ' + txt) && !/\b(edit|del|delete|remove)\b/.test(onclickAttr + ' ' + dataAction)) {
+      return false;
+    }
+
+    if (
+      txt === 'edit' ||
+      /\b(edit|modify)\b/.test(txt) ||
+      /\b(edit|openedit|startedit|edititem|editrow)\b/.test(onclickAttr + ' ' + dataAction + ' ' + cls + ' ' + titleAttr)
+    ) {
+      return true;
+    }
+
+    if (
+      txt === 'delete' ||
+      txt === 'del' ||
+      txt === 'remove' ||
+      txt === '×' ||
+      txt === '✕' ||
+      txt === 'x' ||
+      /\b(delete|remove|del|destroy|wipe)\b/.test(txt + ' ' + titleAttr) ||
+      /\b(delete|del|remove|destroy)\b/.test(onclickAttr + ' ' + dataAction + ' ' + cls) ||
+      cls.includes('btn-danger') ||
+      cls.includes('del') ||
+      cls.includes('delete')
+    ) {
+      return true;
+    }
+
+    if (el.closest('td, .actions, [class*="action"]') && hasSvgOrIcon && txt.length <= 2) {
+      const html = (el.innerHTML || '').toLowerCase();
+      const bg = getComputedStyle(el).backgroundColor || '';
+      const color = getComputedStyle(el).color || '';
+      const looksRedOrClose =
+        html.includes('times') ||
+        html.includes('close') ||
+        html.includes('trash') ||
+        /rgb\(\s*(2[0-5]\d|1[5-9]\d)/.test(bg + ' ' + color) ||
+        /#(ef4444|dc2626|e11d48|f43f5e|b91c1c|fee2e2|ffe4e6)/i.test(html + ' ' + cls);
+      if (looksRedOrClose) return true;
+    }
+
+    return false;
+  }
+
+  function applyDataInputOnlyGuard(){
+    const isDIO = isDataInputOnlyUser();
+    document.body.classList.toggle('role-data-input-only', isDIO);
+    if (!isDIO) return;
+
+    const mainArea = document.querySelector('#content, .content, main') || document.body;
+    mainArea.querySelectorAll('button, a.btn, [role="button"]').forEach(el => {
+      if (shouldHideActionButton(el)) {
+        el.disabled = true;
+        el.style.setProperty('display', 'none', 'important');
+        el.dataset.dioHidden = '1';
+      }
+    });
+  }
+
+  function populate1To13Select(selectEl, prefixLabel){
+    if (!selectEl || selectEl.tagName !== 'SELECT') return;
+    if (selectEl.dataset.grades1To13Applied === '1') return;
+
+    const existingValues = new Set(
+      Array.from(selectEl.options).map(o => String(o.value || o.textContent || '').trim().toLowerCase())
+    );
+
+    for (let i = 1; i <= 13; i++) {
+      const val = String(i);
+      const label = prefixLabel ? `${prefixLabel} ${i}` : String(i);
+      if (!existingValues.has(val.toLowerCase()) && !existingValues.has(label.toLowerCase())) {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = label;
+        selectEl.appendChild(opt);
+      }
+    }
+    selectEl.dataset.grades1To13Applied = '1';
+  }
+
+  function enhanceAttendanceGradeClass1To13(){
+    const candidates = Array.from(document.querySelectorAll('select'));
+    candidates.forEach(sel => {
+      const fieldBox = sel.closest('.field, .form-group, .input-group, div');
+      const labelEl = fieldBox ? fieldBox.querySelector('label') : null;
+      const labelText = ((labelEl ? labelEl.textContent : '') + ' ' + (sel.name || '') + ' ' + (sel.id || '')).toLowerCase();
+      const firstOptText = (sel.options[0] ? sel.options[0].textContent : '').toLowerCase();
+
+      const isClassSelect =
+        /\bclass\b/.test(labelText) ||
+        firstOptText.includes('registered class') ||
+        firstOptText.includes('select class');
+
+      const isGradeSelect =
+        /\bgrade\b/.test(labelText) ||
+        (firstOptText.includes('select...') && labelText.includes('grade'));
+
+      if (isClassSelect) {
+        populate1To13Select(sel, '');
+      } else if (isGradeSelect) {
+        populate1To13Select(sel, '');
+      }
+    });
+  }
+
+  function hideStudentParentBox(){
+    const overlay = document.getElementById('loginOverlay');
+    if (!overlay) return;
+
+    const targets = new Set();
+    overlay.querySelectorAll('*').forEach(el => {
+      if (el === overlay || el.id === 'customUserLoginBox' || el.closest('#customUserLoginBox')) return;
+      const ownText = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      const matchesTarget =
+        /student\s*\/\s*parents/i.test(ownText) ||
+        /or\s*·\s*හෝ/i.test(ownText) ||
+        /protected offline local database/i.test(ownText);
+
+      if (matchesTarget) {
+        let block = el;
+        while (
+          block.parentElement &&
+          block.parentElement !== overlay &&
+          !block.parentElement.querySelector('#loginPin, #customLoginUser, button[type="submit"]') &&
+          (block.parentElement.textContent || '').length < 260
+        ) {
+          block = block.parentElement;
+        }
+        if (block && !block.querySelector('#loginPin, #customLoginUser, button[type="submit"]')) {
+          targets.add(block);
+        }
+      }
+    });
+
+    targets.forEach(node => {
+      node.style.setProperty('display', 'none', 'important');
+    });
+  }
+
+  function ensureLoginFormFields(){
+    const overlay = document.getElementById('loginOverlay');
+    if (!overlay) return;
+
+    if (!document.getElementById('customLoginUser')) {
+      const pinInput = overlay.querySelector('#loginPin, input[type="password"]');
+      const targetAnchor = pinInput ? (pinInput.closest('.field') || pinInput.parentElement) : null;
+      if (targetAnchor && targetAnchor.parentElement) {
+        const wrap = document.createElement('div');
+        wrap.id = 'customUserLoginBox';
+        wrap.style.cssText = 'margin:10px 0;text-align:left;width:100%;';
+        wrap.innerHTML = `
+          <label for="customLoginUser" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:#334155;">
+            ${typeof t === 'function' ? t('Username (Optional for Role PIN)', 'Username (Role PIN සඳහා හිස්ව තබන්න)') : 'Username'}
+          </label>
+          <input type="text" id="customLoginUser" placeholder="${typeof t === 'function' ? t('Enter username for custom user account', 'Custom user account සඳහා username ලියන්න') : 'Username'}" autocomplete="username" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;">
+        `;
+        targetAnchor.parentElement.insertBefore(wrap, targetAnchor);
+      }
+    }
+
+    hideStudentParentBox();
+  }
+
+  function formatRoleLabel(baseRole){
+    if (baseRole === 'data_input') return 'Data Input Only';
+    if (baseRole === 'principal') return 'Principal';
+    if (baseRole === 'student') return 'View Only';
+    if (baseRole === 'admin') return 'Admin';
+    return 'Teacher / Staff';
+  }
+
+  function renderUserManagementSection(force){
+    const mainArea = document.getElementById('content') || document.querySelector('#content, .content, main');
+    if (!mainArea) return;
+
+    const isAdminNow = !activeCustomUser && (window.currentRole === 'admin' || sessionStorage.getItem('dhamma_role') === 'admin');
+    const isSettingsPage = (window.currentPage === 'settings') || /save pins|pin අංක සුරකින්න|login pin management/i.test(mainArea.textContent || '');
+
+    let host = document.getElementById('customUserMgmtMount');
+    if (!isAdminNow || !isSettingsPage) {
+      if (host) host.remove();
+      return;
+    }
+
+    if (host && !force) return;
+
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'customUserMgmtMount';
+      const panel = mainArea.querySelector('.panel') || mainArea;
+      panel.appendChild(host);
+    }
+
+    const pages = getAvailablePages();
+    const users = loadCustomUsers();
+    const editing = editingCustomUserId ? users.find(u => u.id === editingCustomUserId) : null;
+    const selectedPages = editing ? (editing.allowedPages || []) : ['dashboard', 'lookup'];
+    const currentBaseRole = editing ? (editing.baseRole || 'teacher') : 'teacher';
+
+    host.innerHTML = `
+      <hr style="border:0;border-top:1px solid var(--line, #e2e8f0);margin:24px 0">
+      <h3>${typeof t === 'function' ? t('Custom User Accounts & Tab Permissions', 'User Accounts & Tab අවසර (Username / Password)') : 'User Accounts & Tab Permissions'}</h3>
+      <p class="muted" style="font-size:12px;margin-top:4px;">
+        ${typeof t === 'function' ? t('Create individual user accounts with custom passwords and select which tabs they can open.', 'එක් එක් පරිශීලකයාට Username, Password සහ ඔවුන්ට පෙනිය යුතු Tabs පමණක් තෝරා දෙන්න.') : ''}
+      </p>
+
+      <div class="formgrid" style="margin-top:12px;max-width:780px;">
+        <div class="field">
+          <label>${typeof t === 'function' ? t('Full Name', 'සම්පූර්ණ නම') : 'Full Name'}</label>
+          <input type="text" id="cuFullName" value="${typeof esc === 'function' ? esc(editing ? editing.fullName : '') : (editing ? editing.fullName : '')}" placeholder="උදා: සුනිල් පෙරේරා">
+        </div>
+        <div class="field">
+          <label>Username</label>
+          <input type="text" id="cuUsername" value="${typeof esc === 'function' ? esc(editing ? editing.username : '') : (editing ? editing.username : '')}" placeholder="උදා: sunil.clerk">
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="text" id="cuPassword" value="${typeof esc === 'function' ? esc(editing ? editing.password : '') : (editing ? editing.password : '')}" placeholder="Password">
+        </div>
+        <div class="field">
+          <label>${typeof t === 'function' ? t('Access Level / Base Role', 'Role මට්ටම') : 'Access Level / Base Role'}</label>
+          <select id="cuBaseRole">
+            <option value="teacher" ${currentBaseRole==='teacher'?'selected':''}>Teacher / Staff</option>
+            <option value="data_input" ${currentBaseRole==='data_input'?'selected':''}>Data Input Only</option>
+            <option value="principal" ${currentBaseRole==='principal'?'selected':''}>Principal / Vice Principal</option>
+            <option value="student" ${currentBaseRole==='student'?'selected':''}>View Only (Student / Parent)</option>
+            <option value="admin" ${currentBaseRole==='admin'?'selected':''}>Admin Assistant</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label>${typeof t === 'function' ? t('Allowed Tabs (Check tabs this user can access)', 'අවසර ඇති Tabs තෝරන්න') : 'Allowed Tabs'}</label>
+          <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-soft" style="padding:4px 10px;font-size:11px;" onclick="window.__cuSelectAllTabs(true)">Select All</button>
+            <button type="button" class="btn-plain" style="padding:4px 10px;font-size:11px;" onclick="window.__cuSelectAllTabs(false)">Clear All</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;padding:10px;border:1px solid var(--line, #e2e8f0);border-radius:10px;">
+            ${pages.map(p => `
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;margin:0;">
+                <input type="checkbox" class="cu-page-chk" value="${p.page}" ${selectedPages.includes(p.page) ? 'checked' : ''}>
+                <span>${p.label}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+        <button type="button" class="btn-primary" onclick="window.__cuSaveUser()">
+          ${editing ? 'Update User' : 'Save User Account'}
+        </button>
+        ${editing ? `<button type="button" class="btn-plain" onclick="window.__cuCancelEdit()">Cancel Edit</button>` : ''}
+      </div>
+
+      <div class="tablewrap" style="margin-top:18px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Username</th>
+              <th>Password</th>
+              <th>Role</th>
+              <th>Tabs</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${!users.length ? `<tr><td colspan="7" class="empty">No custom user accounts created yet.</td></tr>` : users.map(u => `
+              <tr>
+                <td><strong>${u.fullName || '-'}</strong></td>
+                <td><code>${u.username}</code></td>
+                <td><code>${u.password}</code></td>
+                <td>${formatRoleLabel(u.baseRole)}</td>
+                <td>${(u.allowedPages || []).length} tabs</td>
+                <td>${u.active === false ? 'Disabled' : 'Active'}</td>
+                <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-soft" style="padding:4px 8px;font-size:11px;" onclick="window.__cuEdit('${u.id}')">Edit</button>
+                  <button type="button" class="btn-plain" style="padding:4px 8px;font-size:11px;" onclick="window.__cuToggle('${u.id}')">${u.active === false ? 'Enable' : 'Disable'}</button>
+                  <button type="button" class="btn-danger" style="padding:4px 8px;font-size:11px;" onclick="window.__cuDelete('${u.id}')">Delete</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  window.__cuSelectAllTabs = function(checked){
+    document.querySelectorAll('.cu-page-chk').forEach(c => { c.checked = checked; });
+  };
+
+  window.__cuSaveUser = function(){
+    const fullName = (document.getElementById('cuFullName').value || '').trim();
+    const username = (document.getElementById('cuUsername').value || '').trim();
+    const password = (document.getElementById('cuPassword').value || '').trim();
+    const baseRole = document.getElementById('cuBaseRole').value || 'teacher';
+    const allowedPages = Array.from(document.querySelectorAll('.cu-page-chk:checked')).map(c => c.value);
+
+    if (!username || !password) {
+      alert(typeof t === 'function' ? t('Please enter both Username and Password.', 'කරුණාකර Username සහ Password ඇතුලත් කරන්න.') : 'Username and Password required');
+      return;
+    }
+
+    const list = loadCustomUsers();
+    const duplicate = list.find(u => String(u.username || '').toLowerCase() === username.toLowerCase() && u.id !== editingCustomUserId);
+    if (duplicate) {
+      alert(typeof t === 'function' ? t('This username already exists.', 'මෙම Username එක දැනටමත් පවතී.') : 'Username exists');
+      return;
+    }
+
+    const payload = {
+      id: editingCustomUserId || ('cu_' + Date.now()),
+      fullName: fullName || username,
+      username,
+      password,
+      baseRole,
+      readOnly: baseRole === 'student',
+      allowedPages,
+      active: true
+    };
+
+    if (editingCustomUserId) {
+      const idx = list.findIndex(u => u.id === editingCustomUserId);
+      if (idx > -1) list[idx] = Object.assign({}, list[idx], payload);
+    } else {
+      list.push(payload);
+    }
+
+    editingCustomUserId = null;
+    saveCustomUsersList(list);
+    renderUserManagementSection(true);
+    if (typeof toast === 'function') toast(typeof t === 'function' ? t('User account saved', 'User Account සුරකින ලදී') : 'Saved');
+  };
+
+  window.__cuEdit = function(id){
+    editingCustomUserId = id;
+    renderUserManagementSection(true);
+  };
+
+  window.__cuCancelEdit = function(){
+    editingCustomUserId = null;
+    renderUserManagementSection(true);
+  };
+
+  window.__cuToggle = function(id){
+    const list = loadCustomUsers();
+    const item = list.find(u => u.id === id);
+    if (!item) return;
+    item.active = (item.active === false) ? true : false;
+    saveCustomUsersList(list);
+    renderUserManagementSection(true);
+  };
+
+  window.__cuDelete = function(id){
+    if (!confirm('Delete this user account?')) return;
+    saveCustomUsersList(loadCustomUsers().filter(u => u.id !== id));
+    if (editingCustomUserId === id) editingCustomUserId = null;
+    renderUserManagementSection(true);
+  };
+
+  function installHooks(){
+    if (typeof window.attemptLogin === 'function' && !window.attemptLogin.__cuWrapped) {
+      const origAttemptLogin = window.attemptLogin;
+      const wrappedLogin = function(e){
+        const uEl = document.getElementById('customLoginUser');
+        const pinEl = document.getElementById('loginPin');
+        const errEl = document.getElementById('loginErr');
+        const username = (uEl ? uEl.value : '').trim();
+        const secret = (pinEl ? pinEl.value : '').trim();
+
+        if (username) {
+          if (e && e.preventDefault) e.preventDefault();
+          const users = loadCustomUsers();
+          const found = users.find(u => String(u.username || '').toLowerCase() === username.toLowerCase());
+          if (!found || String(found.password || '') !== secret) {
+            if (errEl) errEl.textContent = typeof t === 'function' ? t('Invalid username or password.', 'වැරදි Username හෝ Password එකකි.') : 'Invalid username or password.';
+            if (pinEl) { pinEl.value = ''; pinEl.focus(); }
+            return;
+          }
+          if (found.active === false) {
+            if (errEl) errEl.textContent = typeof t === 'function' ? t('This account is disabled.', 'මෙම ගිණුම Disable කර ඇත.') : 'Account disabled.';
+            return;
+          }
+
+          activeCustomUser = found;
+          sessionStorage.setItem(CUSTOM_SESSION_KEY, JSON.stringify({ id: found.id, username: found.username }));
+          window.currentRole = (found.baseRole === 'data_input') ? 'teacher' : (found.baseRole || 'teacher');
+          if (typeof currentRole !== 'undefined') currentRole = window.currentRole;
+          sessionStorage.setItem('dhamma_role', window.currentRole);
+
+          if (errEl) errEl.textContent = '';
+          if (uEl) uEl.value = '';
+          if (pinEl) pinEl.value = '';
+          const ov = document.getElementById('loginOverlay');
+          if (ov) ov.classList.add('hidden');
+          if (typeof window.applyRoleUI === 'function') window.applyRoleUI();
+          const allowed = getUserAllowedPages(found);
+          const startPage = allowed.includes('dashboard') ? 'dashboard' : (allowed[0] || 'lookup');
+          if (typeof window.go === 'function') window.go(startPage);
+          if (typeof toast === 'function') {
+            toast(`${found.fullName || found.username} (${formatRoleLabel(found.baseRole)})`);
+          }
+          return;
+        }
+
+        activeCustomUser = null;
+        sessionStorage.removeItem(CUSTOM_SESSION_KEY);
+        const res = origAttemptLogin.apply(this, arguments);
+        window.currentRole = (typeof currentRole !== 'undefined') ? currentRole : window.currentRole;
+        return res;
+      };
+      wrappedLogin.__cuWrapped = true;
+      window.attemptLogin = wrappedLogin;
+    }
+
+    if (typeof window.applyRoleUI === 'function' && !window.applyRoleUI.__cuWrapped) {
+      const origApplyRoleUI = window.applyRoleUI;
+      const wrappedApply = function(){
+        const res = origApplyRoleUI.apply(this, arguments);
+        window.currentRole = (typeof currentRole !== 'undefined') ? currentRole : window.currentRole;
+        if (activeCustomUser && window.currentRole) {
+          const allowed = getUserAllowedPages(activeCustomUser);
+          const isDIO = activeCustomUser.baseRole === 'data_input';
+          const isRO = activeCustomUser.readOnly === true || activeCustomUser.baseRole === 'student';
+          document.body.classList.toggle('role-readonly', isRO);
+          document.body.classList.toggle('role-data-input-only', isDIO);
+          if (typeof currentPage !== 'undefined' && !allowed.includes(currentPage)) {
+            currentPage = allowed[0] || 'dashboard';
+            window.currentPage = currentPage;
+          }
+          const pill = document.getElementById('rolePill');
+          if (pill) {
+            const icon = isDIO ? '⌨️' : ((window.ROLE_META && ROLE_META[activeCustomUser.baseRole] && ROLE_META[activeCustomUser.baseRole].icon) || '👤');
+            pill.innerHTML = `<span>${icon}</span><div>${activeCustomUser.fullName || activeCustomUser.username} <small style="opacity:.8">(${formatRoleLabel(activeCustomUser.baseRole)})</small></div>`;
+          }
+          document.querySelectorAll('#nav button[data-page]').forEach(btn => {
+            btn.classList.toggle('hidden', !allowed.includes(btn.dataset.page));
+          });
+          applyDataInputOnlyGuard();
+        }
+        return res;
+      };
+      wrappedApply.__cuWrapped = true;
+      window.applyRoleUI = wrappedApply;
+    }
+
+    if (typeof window.go === 'function' && !window.go.__cuWrapped) {
+      const origGo = window.go;
+      const wrappedGo = function(page){
+        if (activeCustomUser) {
+          const allowed = getUserAllowedPages(activeCustomUser);
+          if (!allowed.includes(page)) {
+            if (typeof toast === 'function') toast(typeof t === 'function' ? t('Access restricted for this user account', 'මෙම User Account එකට මෙම Tab එකට අවසර නැත') : 'Access restricted');
+            return;
+          }
+        }
+        const res = origGo.apply(this, arguments);
+        window.currentPage = (typeof currentPage !== 'undefined') ? currentPage : page;
+        applyDataInputOnlyGuard();
+        enhanceAttendanceGradeClass1To13();
+        renderUserManagementSection(false);
+        return res;
+      };
+      wrappedGo.__cuWrapped = true;
+      window.go = wrappedGo;
+    }
+
+    if (typeof window.settings === 'function' && !window.settings.__cuWrapped) {
+      const origSettings = window.settings;
+      const wrappedSettings = function(c){
+        const res = origSettings.apply(this, arguments);
+        renderUserManagementSection(true);
+        return res;
+      };
+      wrappedSettings.__cuWrapped = true;
+      window.settings = wrappedSettings;
+    }
+  }
+
+  try {
+    const sess = JSON.parse(sessionStorage.getItem(CUSTOM_SESSION_KEY) || 'null');
+    if (sess && sess.id) {
+      const found = loadCustomUsers().find(u => u.id === sess.id && u.active !== false);
+      if (found) {
+        activeCustomUser = found;
+        window.currentRole = (found.baseRole === 'data_input') ? 'teacher' : (found.baseRole || 'teacher');
+        if (typeof currentRole !== 'undefined') currentRole = window.currentRole;
+        sessionStorage.setItem('dhamma_role', window.currentRole);
+      }
+    }
+  } catch {}
+
+  function initSafe(){
+    installHooks();
+    ensureLoginFormFields();
+    enhanceAttendanceGradeClass1To13();
+    renderUserManagementSection(false);
+    applyDataInputOnlyGuard();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSafe);
+  } else {
+    initSafe();
+  }
+  window.addEventListener('load', initSafe);
+  document.addEventListener('click', () => {
+    setTimeout(() => {
+      enhanceAttendanceGradeClass1To13();
+      if (isDataInputOnlyUser()) applyDataInputOnlyGuard();
+    }, 40);
+  });
+  setInterval(() => {
+    enhanceAttendanceGradeClass1To13();
+    if (isDataInputOnlyUser()) applyDataInputOnlyGuard();
+  }, 1200);
+})();
+</script>
+
 
 </body></html>
