@@ -203,6 +203,95 @@
       cursor: pointer;
     }
 
+    /* ===== DATE, TIME & WEATHER WIDGET BANNER ===== */
+    .dtw-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 18px 22px;
+      margin-bottom: 18px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%);
+      color: #ffffff;
+      box-shadow: 0 10px 25px -5px rgba(30, 58, 138, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .dtw-clock-block {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .dtw-time {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 1.15;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+    .dtw-date {
+      font-size: 12.5px;
+      color: #bfdbfe;
+      margin-top: 3px;
+      font-weight: 500;
+    }
+    .dtw-weather-block {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(8px);
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .dtw-temp {
+      font-size: 22px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .dtw-w-meta {
+      font-size: 11.5px;
+      color: #e2e8f0;
+      margin-top: 2px;
+    }
+    .dtw-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dtw-city-input {
+      width: 125px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.45);
+      color: #ffffff;
+      font-size: 12px;
+      outline: none;
+    }
+    .dtw-city-input::placeholder { color: #cbd5e1; }
+    .dtw-mini-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .dtw-mini-btn:hover { background: rgba(255, 255, 255, 0.28); }
+    @media (max-width: 768px) {
+      .dtw-banner { padding: 14px 16px; }
+      .dtw-time { font-size: 21px; }
+      .dtw-weather-block { width: 100%; justify-content: space-between; }
+    }
+
     /* DASHBOARD SPECIFIC */
     .dash-kpi-row {
       display: grid;
@@ -618,7 +707,7 @@
     .app-footer strong { color: #334155; }
 
     @media print {
-      .sidebar, .topbar, .app-footer, .no-print { display: none !important; }
+      .sidebar, .topbar, .dtw-banner, .app-footer, .no-print { display: none !important; }
       .content { padding: 0 !important; max-width: 100% !important; }
     }
   </style>
@@ -829,6 +918,92 @@
     let isSyncing = false;
     let pendingPush = false;
     let lastHash = "";
+
+    /* DATE, TIME & WEATHER STATE */
+    let dtwCity = "Anuradhapura";
+    let dtwWeatherState = { temp: "--", icon: "⛅", label: "Loading weather...", humidity: "--", wind: "--", cityLabel: "Anuradhapura" };
+    let dtwClockTimer = null;
+
+    function getWeatherIcon(code) {
+      if (code === 0) return { label: "Clear Sky", icon: "☀️" };
+      if ([1, 2].includes(code)) return { label: "Partly Cloudy", icon: "⛅" };
+      if (code === 3) return { label: "Overcast", icon: "☁️" };
+      if ([45, 48].includes(code)) return { label: "Foggy", icon: "🌫️" };
+      if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return { label: "Rain", icon: "🌧️" };
+      if ([95, 96, 99].includes(code)) return { label: "Thunderstorm", icon: "⛈️" };
+      return { label: "Mild Weather", icon: "🌤️" };
+    }
+
+    function updateLiveClock() {
+      const tEl = document.getElementById("dtwTimeText");
+      const dEl = document.getElementById("dtwDateText");
+      if (!tEl || !dEl) return;
+      const now = new Date();
+      tEl.textContent = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+      const enDate = now.toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "short", year: "numeric" });
+      const siDate = now.toLocaleDateString("si-LK", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+      dEl.textContent = `${enDate} · ${siDate}`;
+    }
+
+    function applyWeatherToDom() {
+      const iconEl = document.getElementById("dtwIcon");
+      const tempEl = document.getElementById("dtwTemp");
+      const cityEl = document.getElementById("dtwCityLabel");
+      const metaEl = document.getElementById("dtwMeta");
+      if (iconEl) iconEl.textContent = dtwWeatherState.icon;
+      if (tempEl) tempEl.textContent = `${dtwWeatherState.temp}°C`;
+      if (cityEl) cityEl.textContent = dtwWeatherState.cityLabel;
+      if (metaEl) {
+        metaEl.textContent = dtwWeatherState.humidity !== "--"
+          ? `${dtwWeatherState.label} · Humidity ${dtwWeatherState.humidity}% · Wind ${dtwWeatherState.wind} km/h`
+          : dtwWeatherState.label;
+      }
+    }
+
+    window.fetchWeatherForCity = async function(cityInput) {
+      const city = String(cityInput || dtwCity || "Anuradhapura").trim() || "Anuradhapura";
+      dtwCity = city;
+      const metaEl = document.getElementById("dtwMeta");
+      if (metaEl) metaEl.textContent = "Loading weather...";
+      try {
+        const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&format=json`);
+        const geo = await geoRes.json();
+        const place = geo?.results?.[0];
+        if (!place) {
+          dtwWeatherState = { temp: "--", icon: "❓", label: "City not found", humidity: "--", wind: "--", cityLabel: city };
+          applyWeatherToDom();
+          return;
+        }
+        const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`);
+        const w = await wRes.json();
+        const cur = w?.current;
+        if (!cur) return;
+        const info = getWeatherIcon(Number(cur.weather_code));
+        dtwWeatherState = {
+          temp: Math.round(cur.temperature_2m),
+          icon: info.icon,
+          label: info.label,
+          humidity: cur.relative_humidity_2m,
+          wind: Math.round(cur.wind_speed_10m),
+          cityLabel: place.name
+        };
+        applyWeatherToDom();
+      } catch (e) {
+        dtwWeatherState.label = "Weather offline";
+        applyWeatherToDom();
+      }
+    };
+
+    function initDtwWidget() {
+      updateLiveClock();
+      applyWeatherToDom();
+      if (!dtwClockTimer) {
+        dtwClockTimer = setInterval(updateLiveClock, 1000);
+      }
+      if (dtwWeatherState.temp === "--") {
+        window.fetchWeatherForCity(dtwCity);
+      }
+    }
 
     function hasAnyLocalRecords(obj) {
       if (!obj || typeof obj !== "object") return false;
@@ -1181,6 +1356,32 @@
       const selNoteText = db.calendarNotes?.[dashSelectedDay] || (Object.keys(db.calendarNotes || {}).length ? "No event note on this date." : "Click any date to add an event note.");
 
       container.innerHTML = `
+        <!-- LIVE DATE, TIME & WEATHER WIDGET -->
+        <div class="dtw-banner">
+          <div class="dtw-clock-block">
+            <div style="font-size:32px;line-height:1;">🕒</div>
+            <div>
+              <div id="dtwTimeText" class="dtw-time">--:--:-- --</div>
+              <div id="dtwDateText" class="dtw-date">Loading date...</div>
+            </div>
+          </div>
+
+          <div class="dtw-weather-block">
+            <div id="dtwIcon" style="font-size:30px;line-height:1;">${esc(dtwWeatherState.icon)}</div>
+            <div>
+              <div style="display:flex;align-items:baseline;gap:8px;">
+                <span id="dtwTemp" class="dtw-temp">${esc(dtwWeatherState.temp)}°C</span>
+                <span id="dtwCityLabel" style="font-size:12.5px;font-weight:700;color:#bfdbfe;">${esc(dtwWeatherState.cityLabel)}</span>
+              </div>
+              <div id="dtwMeta" class="dtw-w-meta">${esc(dtwWeatherState.label)}</div>
+            </div>
+            <div class="dtw-controls">
+              <input id="dtwCityInput" class="dtw-city-input" type="text" value="${esc(dtwCity)}" placeholder="City..." onkeydown="if(event.key==='Enter'){event.preventDefault();fetchWeatherForCity(this.value);}" />
+              <button class="dtw-mini-btn" type="button" onclick="fetchWeatherForCity(document.getElementById('dtwCityInput').value)" title="Refresh Weather">↻</button>
+            </div>
+          </div>
+        </div>
+
         <div class="dash-kpi-row">
           <div class="dash-kpi-card" style="cursor:pointer;" onclick="switchTab('students')">
             <div class="dash-kpi-ico">🎓</div>
@@ -1324,6 +1525,8 @@
           </div>
         </div>
       `;
+
+      initDtwWidget();
     }
 
     window.shiftDashCal = function(d) {
