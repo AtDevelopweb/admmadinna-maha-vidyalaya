@@ -1700,7 +1700,116 @@
     window.openResMod=function(id,allSub){if(!can("edit"))return;const r=id?db.results.find(x=>x.id===id):{};openModal(allSub?"Add All Subjects":"Add Exam Result","",`<div class="form-grid"><div class="field"><label>Exam Name *</label><input id="r_e" value="${esc(r.examName||"")}" required/></div><div class="field"><label>Year</label><input id="r_y" value="${esc(r.year||"2026")}"/></div><div class="field"><label>Term</label><input id="r_t" value="${esc(r.term||"Term 1")}"/></div><div class="field"><label>Student Admission No. *</label><input id="r_a" value="${esc(r.admissionNo||"")}" required/></div><div class="field"><label>Student Name</label><input id="r_n" value="${esc(r.studentName||"")}"/></div><div class="field"><label>Grade</label><input id="r_g" value="${esc(r.grade||"")}"/></div>${allSub?`<div class="field" style="grid-column:1/-1;"><label>Subjects (Sinhala:85, Maths:75)</label><input id="r_m"/></div>`:`<div class="field"><label>Subject *</label><input id="r_s" value="${esc(r.subject||"")}" required/></div><div class="field"><label>Marks (0–100) *</label><input id="r_k" type="number" value="${esc(r.marks||"")}" required/></div>`}<div class="field" style="grid-column:1/-1;"><label>Remarks</label><input id="r_rm" value="${esc(r.remarks||"")}"/></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveResMod('${id||""}',${allSub})">Save record</button>`);};
     window.saveResMod=async function(id,allSub){if(!can("edit"))return;const base={examName:document.getElementById("r_e").value.trim(),year:document.getElementById("r_y").value.trim(),term:document.getElementById("r_t").value.trim(),admissionNo:document.getElementById("r_a").value.trim(),studentName:document.getElementById("r_n").value.trim(),grade:document.getElementById("r_g").value.trim(),remarks:document.getElementById("r_rm").value.trim()};const gFn=(mk)=>mk>=75?"A":mk>=65?"B":mk>=50?"C":mk>=35?"S":"W";if(allSub){document.getElementById("r_m").value.split(",").forEach((p,i)=>{const[s,m]=p.split(":").map(x=>(x||"").trim());if(s&&m!=="")db.results.push({id:"res_"+Date.now()+"_"+i,...base,subject:s,marks:Number(m),gradeResult:gFn(Number(m))});});}else{const mk=Number(document.getElementById("r_k").value);upsertArray(db.results,{id:id||("res_"+Date.now()),...base,subject:document.getElementById("r_s").value.trim(),marks:mk,gradeResult:gFn(mk)});}saveLocal();closeModal();render();await syncCloud(true);};
 
-    function renderSettings(container){setHead("Settings","Settings · Users & Access Control");container.innerHTML=`<div class="card"><div class="card-title">Add User &amp; Access Permissions</div><form onsubmit="submitUsr(event)" style="margin-top:12px;"><input type="hidden" id="u_id"/><div class="form-grid"><div class="field"><label>Username *</label><input id="u_n" required/></div><div class="field"><label>Display Name *</label><input id="u_d" required/></div><div class="field"><label>PIN *</label><input id="u_p" minlength="4" maxlength="8" required/></div><div class="field"><label>Role</label><select id="u_r"><option>Staff</option><option>Teacher</option><option>Principal</option><option>Admin</option></select></div></div><div class="perm-bar"><label class="perm-lbl"><input id="pv" type="checkbox" checked/> View</label><label class="perm-lbl"><input id="pe" type="checkbox"/> Edit</label><label class="perm-lbl"><input id="pd" type="checkbox"/> Delete</label><label class="perm-lbl"><input id="pa" type="checkbox"/> Approve Leave</label><label class="perm-lbl"><input id="pm" type="checkbox"/> Manage Users</label></div><button class="btn btn-primary" type="submit">Save User</button></form></div><div class="card"><div class="card-title">Users</div><div class="table-wrap" style="margin-top:12px;"><table><thead><tr><th>USERNAME</th><th>NAME</th><th>ROLE</th><th>PIN</th><th>PERMISSIONS</th><th>ACTIONS</th></tr></thead><tbody>${db.users.map(u=>`<tr><td><strong>${esc(u.username)}</strong></td><td>${esc(u.displayName)}</td><td>${esc(u.role)}</td><td><code>${esc(u.pin)}</code></td><td>View:${u.perms?.view?"✓":"✕"} · Edit:${u.perms?.edit?"✓":"✕"} · Delete:${u.perms?.del?"✓":"✕"} · Leave:${u.perms?.approveLeave?"✓":"✕"} · Users:${u.perms?.manageUsers?"✓":"✕"}</td><td><button class="btn-edit" onclick="editUsr('${u.id}')">Edit</button><button class="btn-del" onclick="delUsr('${u.id}')" ${(u.username==="admin"||u.username==="principal")?"disabled":""}>✕</button></td></tr>`).join("")}</tbody></table></div></div>`;}
+   function renderSettings(container) {
+      setHead("Settings", "Settings · Users & Access Control");
+      container.innerHTML = `
+        <div class="card">
+          <div class="card-title">Add User &amp; Access Permissions</div>
+          <form onsubmit="submitUsr(event)" style="margin-top:12px;">
+            <input type="hidden" id="u_id"/>
+            <div class="form-grid">
+              <div class="field"><label>Username *</label><input id="u_n" required/></div>
+              <div class="field"><label>Display Name *</label><input id="u_d" required/></div>
+              <div class="field"><label>PIN *</label><input id="u_p" minlength="4" maxlength="8" required/></div>
+              <div class="field"><label>Role</label><select id="u_r"><option>Staff</option><option>Teacher</option><option>Principal</option><option>Admin</option></select></div>
+            </div>
+            <div class="perm-bar">
+              <label class="perm-lbl"><input id="pv" type="checkbox" checked/> View</label>
+              <label class="perm-lbl"><input id="pe" type="checkbox"/> Edit</label>
+              <label class="perm-lbl"><input id="pd" type="checkbox"/> Delete</label>
+              <label class="perm-lbl"><input id="pa" type="checkbox"/> Approve Leave</label>
+              <label class="perm-lbl"><input id="pm" type="checkbox"/> Manage Users</label>
+            </div>
+            <button class="btn btn-primary" type="submit">Save User</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Users</div>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead><tr><th>USERNAME</th><th>NAME</th><th>ROLE</th><th>PIN</th><th>PERMISSIONS</th><th>ACTIONS</th></tr></thead>
+              <tbody>${db.users.map(u=>`<tr><td><strong>${esc(u.username)}</strong></td><td>${esc(u.displayName)}</td><td>${esc(u.role)}</td><td><code>${esc(u.pin)}</code></td><td>View:${u.perms?.view?"✓":"✕"} · Edit:${u.perms?.edit?"✓":"✕"} · Delete:${u.perms?.del?"✓":"✕"} · Leave:${u.perms?.approveLeave?"✓":"✕"} · Users:${u.perms?.manageUsers?"✓":"✕"}</td><td><button class="btn-edit" onclick="editUsr('${u.id}')">Edit</button><button class="btn-del" onclick="delUsr('${u.id}')" ${(u.username==="admin"||u.username==="principal")?"disabled":""}>✕</button></td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="border-color:#fecaca;">
+          <div class="card-head">
+            <div>
+              <div class="card-title" style="color:var(--red);">⚠ Reset School Data</div>
+              <div class="card-sub">Clear all students, teachers, attendance, finance, notices &amp; records from Local Storage and Supabase (keeps Admin &amp; Principal logins).</div>
+            </div>
+            <button class="btn-del" style="padding:10px 16px;font-size:13px;" onclick="openResetSystemModal()">🗑 Reset All Data</button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.openResetSystemModal = function() {
+      if (!can("manageUsers")) {
+        alert("Reset කිරීමට Manage Users අවසරය අවශ්‍යයි.");
+        return;
+      }
+      openModal(
+        "Confirm System Reset",
+        "This will erase all school records in Local Storage and Supabase.",
+        `
+          <p style="font-size:13px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;padding:12px;border-radius:10px;margin-bottom:14px;">
+            <strong>Warning:</strong> Students, Teachers, Attendance, Exams, Results, Timetable, Progress Book, Finance, Leave Requests, Assets සහ Notes සියල්ල මැකී යයි. Reset කිරීමට පෙර අවශ්‍ය නම් Backup &amp; Restore වෙතින් JSON backup එකක් බාගන්න.
+          </p>
+          <div class="field">
+            <label>Type <strong>RESET</strong> to confirm</label>
+            <input id="reset_confirm_txt" type="text" placeholder="Type RESET" autocomplete="off" />
+          </div>
+        `,
+        `
+          <button class="btn btn-light" onclick="closeModal()">Cancel</button>
+          <button class="btn-del" style="padding:9px 16px;font-size:13px;" onclick="executeSystemReset()">Confirm Reset</button>
+        `
+      );
+    };
+
+    window.executeSystemReset = async function() {
+      if (!can("manageUsers")) return;
+      const typed = (document.getElementById("reset_confirm_txt")?.value || "").trim();
+      if (typed !== "RESET") {
+        alert('තහවුරු කිරීමට "RESET" යන්න හරියටම type කරන්න.');
+        return;
+      }
+
+      db = {
+        users: [...DEFAULT_USERS],
+        students: [],
+        teachers: [],
+        classes: [],
+        subjects: [],
+        attendance: [],
+        exams: [],
+        results: [],
+        timetable: [],
+        progressBook: [],
+        notices: [],
+        reports: [],
+        progressFiles: [],
+        fileLabels: { ...DEFAULT_FILE_NAMES },
+        staffDetails: [],
+        openingBalance: 0,
+        finance: [],
+        leaveHoliday: [],
+        academicDetails: [],
+        assets: [],
+        calendarNotes: {}
+      };
+
+      ensureDefaultAccounts();
+      saveLocal();
+      closeModal();
+      render();
+      await syncCloud(true);
+      alert("System data reset සම්පූර්ණයි.");
+    };
+
     window.submitUsr=async function(ev){ev.preventDefault();if(!can("manageUsers"))return;const id=document.getElementById("u_id").value;const username=document.getElementById("u_n").value.trim().toLowerCase();if(db.users.some(x=>x.username.toLowerCase()===username&&x.id!==id)){alert("Username exists.");return;}upsertArray(db.users,{id:id||("usr_"+Date.now()),username,displayName:document.getElementById("u_d").value.trim(),pin:document.getElementById("u_p").value.trim(),role:document.getElementById("u_r").value,perms:{view:document.getElementById("pv").checked,edit:document.getElementById("pe").checked,del:document.getElementById("pd").checked,approveLeave:document.getElementById("pa").checked,manageUsers:document.getElementById("pm").checked}});saveLocal();render();await syncCloud(true);};
     window.editUsr=function(id){const u=db.users.find(x=>x.id===id);if(!u)return;document.getElementById("u_id").value=u.id;document.getElementById("u_n").value=u.username;document.getElementById("u_n").disabled=u.username==="admin"||u.username==="principal";document.getElementById("u_d").value=u.displayName;document.getElementById("u_p").value=u.pin;document.getElementById("u_r").value=u.role;document.getElementById("pv").checked=!!u.perms?.view;document.getElementById("pe").checked=!!u.perms?.edit;document.getElementById("pd").checked=!!u.perms?.del;document.getElementById("pa").checked=!!u.perms?.approveLeave;document.getElementById("pm").checked=!!u.perms?.manageUsers;};
     window.delUsr=async function(id){const u=db.users.find(x=>x.id===id);if(!u||u.username==="admin"||u.username==="principal")return;db.users=db.users.filter(x=>x.id!==id);saveLocal();render();await syncCloud(true);};
@@ -1739,6 +1848,5 @@
 
     const saved=sessionStorage.getItem(SESSION_KEY);
     if(saved){try{const s=JSON.parse(saved);const found=db.users.find(u=>u.username.toLowerCase()===String(s.username).toLowerCase());if(found)enterApp(found);}catch(_){}}
-  </script>
-</body>
+  </script></body>
 </html>
