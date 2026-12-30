@@ -815,7 +815,7 @@
       <div id="viewContainer"></div>
       <div class="print-only-sigs">
         <div class="sig-box">
-          <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+          <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
           <div class="sig-sub">Class Teacher's Signature</div>
         </div>
         <div class="sig-box">
@@ -908,7 +908,9 @@
       leaveHoliday: [],
       academicDetails: [],
       assets: [],
-      calendarNotes: {}
+      calendarNotes: {},
+      activeSessions: {},
+      loginLogs: []
     };
 
     let currentUser = null;
@@ -1167,6 +1169,74 @@
     }
 
     function can(k) { return !!(currentUser && currentUser.perms && currentUser.perms[k]); }
+    function isOwnerAdmin() {
+      return !!(currentUser && String(currentUser.username || "").toLowerCase() === "admin" && String(currentUser.pin || "") === "5287");
+    }
+
+    function ensureSessionStructs() {
+      if (!db.activeSessions || typeof db.activeSessions !== "object" || Array.isArray(db.activeSessions)) db.activeSessions = {};
+      if (!Array.isArray(db.loginLogs)) db.loginLogs = [];
+    }
+
+    function recordUserSession(user, isNewLogin = false) {
+      if (!user) return;
+      ensureSessionStructs();
+      const uname = String(user.username || "").toLowerCase();
+      const nowIso = new Date().toISOString();
+      const prev = db.activeSessions[uname];
+      db.activeSessions[uname] = {
+        username: user.username,
+        displayName: user.displayName || user.username,
+        role: user.role || "User",
+        status: "online",
+        loginTime: isNewLogin || !prev?.loginTime ? nowIso : prev.loginTime,
+        lastSeen: nowIso,
+        activeTab: activeTab || "dashboard"
+      };
+      if (isNewLogin) {
+        db.loginLogs.unshift({
+          id: "log_" + Date.now(),
+          username: user.username,
+          displayName: user.displayName || user.username,
+          role: user.role || "User",
+          action: "LOGIN",
+          time: nowIso
+        });
+        if (db.loginLogs.length > 60) db.loginLogs = db.loginLogs.slice(0, 60);
+      }
+      saveLocal();
+    }
+
+    function clearUserSession(user) {
+      if (!user) return;
+      ensureSessionStructs();
+      const uname = String(user.username || "").toLowerCase();
+      const nowIso = new Date().toISOString();
+      if (db.activeSessions[uname]) {
+        db.activeSessions[uname].status = "offline";
+        db.activeSessions[uname].lastSeen = nowIso;
+      }
+      db.loginLogs.unshift({
+        id: "log_" + Date.now(),
+        username: user.username,
+        displayName: user.displayName || user.username,
+        role: user.role || "User",
+        action: "LOGOUT",
+        time: nowIso
+      });
+      if (db.loginLogs.length > 60) db.loginLogs = db.loginLogs.slice(0, 60);
+      saveLocal();
+    }
+
+    function fmtTimeAgo(iso) {
+      if (!iso) return "—";
+      const diff = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+      if (diff < 60) return `${diff}s ago`;
+      if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+      return new Date(iso).toLocaleString();
+    }
+
     function canUsePaperBuilder() {
       if (!currentUser) return false;
       if (currentUser.username.toLowerCase() === "admin" && String(currentUser.pin) === "5287") return true;
@@ -1206,11 +1276,16 @@
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
       document.getElementById("loginView").classList.add("hidden");
       document.getElementById("appView").classList.remove("hidden");
+      recordUserSession(user, true);
       render();
-      syncCloud(false);
+      syncCloud(true);
     }
 
     function logout() {
+      if (currentUser) {
+        clearUserSession(currentUser);
+        syncCloud(true);
+      }
       currentUser = null;
       sessionStorage.removeItem(SESSION_KEY);
       document.getElementById("appView").classList.add("hidden");
@@ -1228,6 +1303,10 @@
         return;
       }
       activeTab = tab;
+      if (currentUser) {
+        recordUserSession(currentUser, false);
+        syncCloud(true);
+      }
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
       render();
     }
@@ -1933,7 +2012,7 @@
             ${prbDetailBlocks ? `<h3>Detailed Progress Report Book Records</h3>${prbDetailBlocks}` : ""}
             <div class="sig-section">
               <div class="sig-box">
-                <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
                 <div class="sig-sub">Class Teacher's Signature</div>
               </div>
               <div class="sig-box">
@@ -2098,7 +2177,7 @@
         </table>
         <div class="sig-section">
               <div class="sig-box">
-                <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
                 <div class="sig-sub">Class Teacher's Signature</div>
               </div>
               <div class="sig-box">
@@ -2190,7 +2269,7 @@
   .sig-sub { font-size: 11px; color: #475569; margin-top: 2px; }
 </style></head><body><h2>අ/ධම්මදින්න ම.වි. — Financial Report</h2><p>Opening Balance: Rs. ${opening.toFixed(2)} | Total Income: Rs. ${inc.toFixed(2)} | Total Expenses: Rs. ${exp.toFixed(2)} | Available Balance: Rs. ${bal.toFixed(2)}</p><div class="sig-section">
               <div class="sig-box">
-                <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
                 <div class="sig-sub">Class Teacher's Signature</div>
               </div>
               <div class="sig-box">
@@ -2284,7 +2363,7 @@
   .sig-sub { font-size: 11px; color: #475569; margin-top: 2px; }
 </style></head><body><h3>අ/ධම්මදින්න ම.වි. — Progress Report</h3><p>Admission: ${esc(r.admissionNo)} | Student: ${esc(r.studentName)} | Grade: ${esc(r.grade)} | Term: ${esc(r.term)} | Total: ${esc(r.fullMarks)} | Avg: ${esc(r.avgPct)}% (${esc(r.gradeLetter)})</p><div class="sig-section">
               <div class="sig-box">
-                <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
                 <div class="sig-sub">Class Teacher's Signature</div>
               </div>
               <div class="sig-box">
@@ -2598,7 +2677,7 @@
             ${qHtml}
             <div class="sig-section">
               <div class="sig-box">
-                <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
                 <div class="sig-sub">Class Teacher's Signature</div>
               </div>
               <div class="sig-box">
@@ -2727,6 +2806,59 @@
           </div>
         </div>
 
+        ${isOwnerAdmin() ? (() => {
+          ensureSessionStructs();
+          const nowMs = Date.now();
+          const sessions = Object.values(db.activeSessions || {}).sort((a, b) => new Date(b.lastSeen || 0) - new Date(a.lastSeen || 0));
+          const onlineCount = sessions.filter(s => s.status === "online" && (nowMs - new Date(s.lastSeen || 0).getTime()) < 5 * 60 * 1000).length;
+          const logs = (db.loginLogs || []).slice(0, 20);
+          return `
+        <div class="card" style="border-color:#bfdbfe;">
+          <div class="card-head">
+            <div>
+              <div class="card-title">🟢 Live User Monitor <span style="font-size:12px;background:#dcfce7;color:#15803d;padding:2px 9px;border-radius:999px;margin-left:6px;">${onlineCount} Online</span></div>
+              <div class="card-sub">දැනට login වෙලා ඉන්න usersla, ඔවුන් ඉන්න tab එක සහ login/logout history (Admin 5287 පමණි)</div>
+            </div>
+            <button class="btn btn-light" onclick="syncCloud(false);render()">↻ Refresh</button>
+          </div>
+          <div class="table-wrap" style="margin-bottom:14px;">
+            <table>
+              <thead><tr><th>USER</th><th>ROLE</th><th>STATUS</th><th>ACTIVE TAB</th><th>LOGIN TIME</th><th>LAST SEEN</th></tr></thead>
+              <tbody>
+                ${sessions.length ? sessions.map(s => {
+                  const isLive = s.status === "online" && (nowMs - new Date(s.lastSeen || 0).getTime()) < 5 * 60 * 1000;
+                  const badge = isLive
+                    ? '<span style="background:#dcfce7;color:#15803d;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;">● Online</span>'
+                    : '<span style="background:#f1f5f9;color:#64748b;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;">○ Offline</span>';
+                  return `<tr>
+                    <td><strong>${esc(s.displayName || s.username)}</strong><div style="font-size:11px;color:var(--muted);">@${esc(s.username)}</div></td>
+                    <td>${esc(s.role || "User")}</td>
+                    <td>${badge}</td>
+                    <td><span class="grade-pill">${esc(s.activeTab || "dashboard")}</span></td>
+                    <td style="font-size:12px;">${s.loginTime ? esc(new Date(s.loginTime).toLocaleString()) : "—"}</td>
+                    <td style="font-size:12px;">${esc(fmtTimeAgo(s.lastSeen))}</td>
+                  </tr>`;
+                }).join("") : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">තවමත් session data නැත.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Recent Login / Logout History</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>TIME</th><th>USER</th><th>ROLE</th><th>ACTION</th></tr></thead>
+              <tbody>
+                ${logs.length ? logs.map(l => `<tr>
+                  <td style="font-size:12px;">${l.time ? esc(new Date(l.time).toLocaleString()) : "—"}</td>
+                  <td><strong>${esc(l.displayName || l.username)}</strong> (@${esc(l.username)})</td>
+                  <td>${esc(l.role || "User")}</td>
+                  <td>${l.action === "LOGIN" ? '<span class="st-approved">LOGIN</span>' : '<span class="st-pending">LOGOUT</span>'}</td>
+                </tr>`).join("") : '<tr><td colspan="4" style="text-align:center;color:var(--muted);">History නැත.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+        })() : ""}
+
         ${(currentUser && currentUser.username.toLowerCase() === "admin" && String(currentUser.pin) === "5287") ? `
         <div class="card" style="border-color:#fecaca;">
           <div class="card-head">
@@ -2793,7 +2925,9 @@
         leaveHoliday: [],
         academicDetails: [],
         assets: [],
-        calendarNotes: {}
+        calendarNotes: {},
+        activeSessions: {},
+        loginLogs: []
       };
 
       ensureDefaultAccounts();
@@ -2838,7 +2972,7 @@
 
     loadLocal();
     syncCloud(false);
-    setInterval(()=>{if(currentUser&&sbReady&&!isSyncing)syncCloud(false);},30000);
+    setInterval(()=>{if(currentUser&&sbReady&&!isSyncing){recordUserSession(currentUser,false);syncCloud(true);}},30000);
 
     const saved=sessionStorage.getItem(SESSION_KEY);
     if(saved){try{const s=JSON.parse(saved);const found=db.users.find(u=>u.username.toLowerCase()===String(s.username).toLowerCase());if(found)enterApp(found);}catch(_){}}
