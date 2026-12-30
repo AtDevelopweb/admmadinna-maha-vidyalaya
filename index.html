@@ -64,11 +64,15 @@
       position: sticky;
       top: 0;
       max-height: 100vh;
-      overflow-y: auto;
+      overflow-y: scroll;
+      scrollbar-width: auto;
+      scrollbar-color: rgba(148, 163, 184, 0.78) rgba(15, 23, 42, 0.9);
       border-right: 1px solid rgba(255,255,255,0.06);
     }
-    .sidebar::-webkit-scrollbar { width: 5px; }
-    .sidebar::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.25); border-radius: 999px; }
+    .sidebar::-webkit-scrollbar { width: 10px; }
+    .sidebar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.95); border-radius: 999px; }
+    .sidebar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.78); border-radius: 999px; border: 2px solid #0b1324; }
+    .sidebar::-webkit-scrollbar-thumb:hover { background: #60a5fa; }
 
     .brand-box {
       display: flex;
@@ -706,9 +710,15 @@
     }
     .app-footer strong { color: #334155; }
 
+    .print-only-sigs { display: none; }
     @media print {
       .sidebar, .topbar, .dtw-banner, .app-footer, .no-print { display: none !important; }
       .content { padding: 0 !important; max-width: 100% !important; }
+      .content { display: flex !important; flex-direction: column !important; min-height: 94vh !important; }
+      .print-only-sigs { display: flex !important; justify-content: space-between; gap: 40px; margin-top: auto !important; padding: 72px 12px 16px !important; page-break-inside: avoid; }
+      .print-only-sigs .sig-box { flex: 1; text-align: center; }
+      .print-only-sigs .sig-line { border-top: 1px dotted #334155; padding-top: 6px; font-size: 12.5px; font-weight: 600; color: #0f172a; }
+      .print-only-sigs .sig-sub { font-size: 11px; color: #475569; margin-top: 2px; }
     }
   </style>
 </head>
@@ -803,6 +813,16 @@
       </div>
 
       <div id="viewContainer"></div>
+      <div class="print-only-sigs">
+        <div class="sig-box">
+          <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
+          <div class="sig-sub">Class Teacher's Signature</div>
+        </div>
+        <div class="sig-box">
+          <div class="sig-line">විදුහල්පතිගේ අත්සන</div>
+          <div class="sig-sub">Principal's Signature</div>
+        </div>
+      </div>
 
       <footer class="app-footer">
         <div>System develop by <strong>AT Develop</strong></div>
@@ -1681,6 +1701,27 @@
         });
       }
 
+      if (frsModule === "ALL" || frsModule === "progressBook") {
+        (db.progressBook || []).forEach(p => {
+          const dStr = p.date || "";
+          const dateOk = (!frsFromDate && !frsToDate) ? true : (dStr ? inRange(dStr) : true);
+          if (dateOk) {
+            const subs = Array.isArray(p.subjects) ? p.subjects : [];
+            const subsSummary = subs.length
+              ? subs.map(s => `${s.name}: ${s.marks !== "" && s.marks != null ? s.marks : "—"}`).join(", ")
+              : "No subjects";
+            const item = {
+              date: dStr || p.year || "—",
+              module: "Progress Report Book",
+              title: `${p.studentName || ""} (${p.admissionNo || ""}) · Grade ${p.grade || ""} · ${p.term || ""}`,
+              detail: `Year: ${p.year || "—"} · Exam: ${p.examName || "—"} · Pos: ${p.position || "—"} · Full: ${p.fullMarks ?? "—"} · Avg: ${p.avgPct ?? "—"}% (${p.gradeLetter || "—"}) · Subjects: ${subsSummary}`,
+              prbRecord: p
+            };
+            if (matchKw(`${item.date} ${item.module} ${item.title} ${item.detail}`)) rows.push(item);
+          }
+        });
+      }
+
       rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
       return rows;
     }
@@ -1726,6 +1767,7 @@
                 <option value="exams" ${frsModule==="exams"?"selected":""}>Examinations</option>
                 <option value="progressFiles" ${frsModule==="progressFiles"?"selected":""}>Progress Files (1-8)</option>
                 <option value="calendar" ${frsModule==="calendar"?"selected":""}>Calendar Notes</option>
+                <option value="progressBook" ${frsModule==="progressBook"?"selected":""}>ශිෂ්‍ය ප්‍රගති වාර්තා පොත (Progress Report Book)</option>
               </select>
             </div>
             <div class="field" style="margin:0;">
@@ -1797,24 +1839,84 @@
       a.click();
     };
 
+    function buildPrbDetailedPrintHtml(p) {
+      if (!p) return "";
+      const subs = Array.isArray(p.subjects) ? p.subjects : [];
+      const subRowsHtml = subs.length
+        ? subs.map((s, idx) => `
+            <tr>
+              <td style="width:45px;text-align:center;">${idx + 1}</td>
+              <td>${esc(s.name || "")}</td>
+              <td style="width:120px;text-align:right;"><strong>${esc(s.marks !== "" && s.marks != null ? s.marks : "—")}</strong></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="3" style="text-align:center;color:#64748b;">No subject marks recorded</td></tr>`;
+
+      return `
+        <div class="prb-detail-card">
+          <div class="prb-detail-title">
+            ශිෂ්‍ය ප්‍රගති වාර්තාව (Student Progress Report Book) — <span>${esc(p.studentName || "")}</span>
+          </div>
+          <div class="prb-detail-grid">
+            <div><strong>Admission No:</strong> ${esc(p.admissionNo || "—")}</div>
+            <div><strong>Grade:</strong> ${esc(p.grade || "—")}</div>
+            <div><strong>Academic Year:</strong> ${esc(p.year || "—")}</div>
+            <div><strong>Exam Name:</strong> ${esc(p.examName || "—")}</div>
+            <div><strong>Term:</strong> ${esc(p.term || "—")}</div>
+            <div><strong>Class Position:</strong> ${esc(p.position || "—")}</div>
+          </div>
+          <table class="prb-marks-table">
+            <thead>
+              <tr>
+                <th style="width:45px;text-align:center;">#</th>
+                <th>Subject (විෂය)</th>
+                <th style="width:120px;text-align:right;">Marks (ලකුණු)</th>
+              </tr>
+            </thead>
+            <tbody>${subRowsHtml}</tbody>
+          </table>
+          <div class="prb-detail-summary">
+            <span><strong>Full Marks:</strong> ${esc(p.fullMarks ?? "—")}</span>
+            <span><strong>Average (%):</strong> ${esc(p.avgPct ?? "—")}%</span>
+            <span><strong>Grade:</strong> ${esc(p.gradeLetter ?? "—")}</span>
+          </div>
+        </div>
+      `;
+    }
+
     window.printFullSearchReport = function() {
       const rows = getFilteredSearchItems();
       const rangeLabel = (frsFromDate || frsToDate)
         ? `${esc(frsFromDate || "Start")} to ${esc(frsToDate || "End")}`
         : "All Dates";
+      const prbDetailBlocks = rows
+        .filter(r => r.prbRecord)
+        .map(r => buildPrbDetailedPrintHtml(r.prbRecord))
+        .join("");
+
       const w = window.open("", "_blank");
       w.document.write(`
         <html>
           <head>
             <title>Full Report — අ/ධම්මදින්න ම.වි.</title>
             <style>
-              body { font-family: system-ui, sans-serif; padding: 24px; color: #0f172a; }
+              body { font-family: system-ui, sans-serif; padding: 24px; color: #0f172a; display: flex; flex-direction: column; min-height: 94vh; box-sizing: border-box; margin: 0; }
               h2 { margin-bottom: 4px; }
+              h3 { margin: 22px 0 10px; font-size: 15px; }
               .meta { font-size: 13px; color: #475569; margin-bottom: 16px; }
               table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
               th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
               th { background: #f1f5f9; }
-              .foot { margin-top: 20px; font-size: 11.5px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+              .prb-detail-card { border: 1px solid #94a3b8; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; background: #fff; page-break-inside: avoid; }
+              .prb-detail-title { font-size: 13.5px; font-weight: 700; margin-bottom: 8px; }
+              .prb-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(140px, 1fr)); gap: 6px 12px; font-size: 12px; color: #334155; margin-bottom: 10px; }
+              .prb-marks-table { margin-bottom: 8px; font-size: 12px; }
+              .prb-detail-summary { display: flex; flex-wrap: wrap; gap: 18px; font-size: 12.5px; font-weight: 600; background: #f8fafc; padding: 7px 10px; border-radius: 6px; }
+              .sig-section { display: flex; justify-content: space-between; gap: 40px; margin-top: auto; padding: 72px 12px 12px; page-break-inside: avoid; }
+              .sig-box { flex: 1; text-align: center; }
+              .sig-line { border-top: 1px dotted #334155; padding-top: 6px; font-size: 12.5px; font-weight: 600; color: #0f172a; }
+              .sig-sub { font-size: 11px; color: #475569; margin-top: 2px; }
+              .foot { margin-top: 24px; font-size: 11.5px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }
             </style>
           </head>
           <body>
@@ -1828,6 +1930,17 @@
                 ${rows.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.module)}</td><td>${esc(r.title)}</td><td>${esc(r.detail)}</td></tr>`).join("")}
               </tbody>
             </table>
+            ${prbDetailBlocks ? `<h3>Detailed Progress Report Book Records</h3>${prbDetailBlocks}` : ""}
+            <div class="sig-section">
+              <div class="sig-box">
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
+                <div class="sig-sub">Class Teacher's Signature</div>
+              </div>
+              <div class="sig-box">
+                <div class="sig-line">විදුහල්පතිගේ අත්සන</div>
+                <div class="sig-sub">Principal's Signature</div>
+              </div>
+            </div>
             <div class="foot">System develop by AT Develop · Contact for technical issue: 071 1094 820</div>
           </body>
         </html>
@@ -1972,12 +2085,31 @@
     window.printLeaveRequests = function() {
       const w = window.open("", "_blank");
       w.document.write(`
+        <html><head><title>Leave &amp; Holiday Requests</title><style>body{font-family:system-ui,sans-serif;padding:24px;display:flex;flex-direction:column;min-height:94vh;box-sizing:border-box;margin:0;}
+  .sig-section { display: flex; justify-content: space-between; gap: 40px; margin-top: auto; padding: 72px 12px 12px; page-break-inside: avoid; }
+  .sig-box { flex: 1; text-align: center; }
+  .sig-line { border-top: 1px dotted #334155; padding-top: 6px; font-size: 12.5px; font-weight: 600; color: #0f172a; }
+  .sig-sub { font-size: 11px; color: #475569; margin-top: 2px; }
+</style></head><body>
         <h2>අ/ධම්මදින්න ම.වි. — Leave &amp; Holiday Requests</h2>
         <table border="1" cellpadding="6" cellspacing="0" style="width:100%;border-collapse:collapse;">
           <tr><th>Staff Name</th><th>Leave Type</th><th>From</th><th>To</th><th>Reason</th><th>Submitted</th><th>Status</th></tr>
           ${db.leaveHoliday.map(r => `<tr><td>${esc(r.staffName)}</td><td>${esc(r.leaveType)}</td><td>${esc(r.fromDate)}</td><td>${esc(r.toDate)}</td><td>${esc(r.reason)}</td><td>${esc(r.submittedAt)}</td><td>${esc(r.status)}</td></tr>`).join("")}
         </table>
+        <div class="sig-section">
+              <div class="sig-box">
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
+                <div class="sig-sub">Class Teacher's Signature</div>
+              </div>
+              <div class="sig-box">
+                <div class="sig-line">විදුහල්පතිගේ අත්සන</div>
+                <div class="sig-sub">Principal's Signature</div>
+              </div>
+            </div>
+        </body></html>
       `);
+      w.document.close();
+      w.focus();
       w.print();
     };
 
@@ -2051,7 +2183,23 @@
       const exp = db.finance.filter(x => x.type === "Expense").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const bal = opening + inc - exp;
       const w = window.open("", "_blank");
-      w.document.write(`<h2>අ/ධම්මදින්න ම.වි. — Financial Report</h2><p>Opening Balance: Rs. ${opening.toFixed(2)} | Total Income: Rs. ${inc.toFixed(2)} | Total Expenses: Rs. ${exp.toFixed(2)} | Available Balance: Rs. ${bal.toFixed(2)}</p>`);
+      w.document.write(`<html><head><title>Financial Report</title><style>body{font-family:system-ui,sans-serif;padding:24px;display:flex;flex-direction:column;min-height:94vh;box-sizing:border-box;margin:0;}
+  .sig-section { display: flex; justify-content: space-between; gap: 40px; margin-top: auto; padding: 72px 12px 12px; page-break-inside: avoid; }
+  .sig-box { flex: 1; text-align: center; }
+  .sig-line { border-top: 1px dotted #334155; padding-top: 6px; font-size: 12.5px; font-weight: 600; color: #0f172a; }
+  .sig-sub { font-size: 11px; color: #475569; margin-top: 2px; }
+</style></head><body><h2>අ/ධම්මදින්න ම.වි. — Financial Report</h2><p>Opening Balance: Rs. ${opening.toFixed(2)} | Total Income: Rs. ${inc.toFixed(2)} | Total Expenses: Rs. ${exp.toFixed(2)} | Available Balance: Rs. ${bal.toFixed(2)}</p><div class="sig-section">
+              <div class="sig-box">
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
+                <div class="sig-sub">Class Teacher's Signature</div>
+              </div>
+              <div class="sig-box">
+                <div class="sig-line">විදුහල්පතිගේ අත්සන</div>
+                <div class="sig-sub">Principal's Signature</div>
+              </div>
+            </div></body></html>`);
+      w.document.close();
+      w.focus();
       w.print();
     };
 
@@ -2122,13 +2270,30 @@
       const marksList = [...document.querySelectorAll(".prb-mark-val")].map(el => el.value);
       const subjects = names.map((nm, idx) => ({ name: nm, marks: marksList[idx] })).filter(x => x.name);
       const stats = computePrbStats();
-      upsertArray(db.progressBook, { id:id||("prb_"+Date.now()), admissionNo, studentName, grade:document.getElementById("prb_gr").value, year:document.getElementById("prb_yr").value.trim(), examName:document.getElementById("prb_ex").value.trim(), term:document.getElementById("prb_tr").value, position:document.getElementById("prb_pos").value.trim(), subjects, ...stats });
+      const existingPrb = id ? (db.progressBook || []).find(x => x.id === id) : null;
+      upsertArray(db.progressBook, { id:id||("prb_"+Date.now()), date:(existingPrb && existingPrb.date) || new Date().toISOString().slice(0, 10), admissionNo, studentName, grade:document.getElementById("prb_gr").value, year:document.getElementById("prb_yr").value.trim(), examName:document.getElementById("prb_ex").value.trim(), term:document.getElementById("prb_tr").value, position:document.getElementById("prb_pos").value.trim(), subjects, ...stats });
       saveLocal(); closeModal(); render(); await syncCloud(true);
     };
     window.printPrbReport = function(id) {
       const r = db.progressBook.find(x => x.id === id); if (!r) return;
       const w = window.open("", "_blank");
-      w.document.write(`<h3>අ/ධම්මදින්න ම.වි. — Progress Report</h3><p>Admission: ${esc(r.admissionNo)} | Student: ${esc(r.studentName)} | Grade: ${esc(r.grade)} | Term: ${esc(r.term)} | Total: ${esc(r.fullMarks)} | Avg: ${esc(r.avgPct)}% (${esc(r.gradeLetter)})</p>`);
+      w.document.write(`<html><head><title>Progress Report</title><style>body{font-family:system-ui,sans-serif;padding:24px;display:flex;flex-direction:column;min-height:94vh;box-sizing:border-box;margin:0;}
+  .sig-section { display: flex; justify-content: space-between; gap: 40px; margin-top: auto; padding: 72px 12px 12px; page-break-inside: avoid; }
+  .sig-box { flex: 1; text-align: center; }
+  .sig-line { border-top: 1px dotted #334155; padding-top: 6px; font-size: 12.5px; font-weight: 600; color: #0f172a; }
+  .sig-sub { font-size: 11px; color: #475569; margin-top: 2px; }
+</style></head><body><h3>අ/ධම්මදින්න ම.වි. — Progress Report</h3><p>Admission: ${esc(r.admissionNo)} | Student: ${esc(r.studentName)} | Grade: ${esc(r.grade)} | Term: ${esc(r.term)} | Total: ${esc(r.fullMarks)} | Avg: ${esc(r.avgPct)}% (${esc(r.gradeLetter)})</p><div class="sig-section">
+              <div class="sig-box">
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
+                <div class="sig-sub">Class Teacher's Signature</div>
+              </div>
+              <div class="sig-box">
+                <div class="sig-line">විදුහල්පතිගේ අත්සන</div>
+                <div class="sig-sub">Principal's Signature</div>
+              </div>
+            </div></body></html>`);
+      w.document.close();
+      w.focus();
       w.print();
     };
 
@@ -2400,13 +2565,17 @@
             <meta charset="UTF-8"/>
             <title>${esc(p.title)} — ${esc(p.schoolName)}</title>
             <style>
-              body { font-family: system-ui, "Noto Sans Sinhala", sans-serif; padding: 28px 34px; color: #0f172a; line-height: 1.5; }
+              body { font-family: system-ui, "Noto Sans Sinhala", sans-serif; padding: 28px 34px; color: #0f172a; line-height: 1.5; display: flex; flex-direction: column; min-height: 94vh; box-sizing: border-box; margin: 0; }
               .head { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 14px; }
               .head h2 { margin: 0 0 4px; font-size: 20px; }
               .head h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
               .meta { display: flex; justify-content: space-between; flex-wrap: wrap; font-size: 13px; margin-top: 8px; }
               .inst { background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 12px; border-radius: 6px; font-size: 12.5px; margin-bottom: 18px; }
               .stu-line { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 14px; }
+              .sig-section { display: flex; justify-content: space-between; gap: 40px; margin-top: auto; padding: 72px 12px 12px; page-break-inside: avoid; }
+              .sig-box { flex: 1; text-align: center; }
+              .sig-line { border-top: 1px dotted #334155; padding-top: 6px; font-size: 12.5px; font-weight: 600; color: #0f172a; }
+              .sig-sub { font-size: 11px; color: #475569; margin-top: 2px; }
               @media print { body { padding: 12px 18px; } .inst { background: #fff; } }
             </style>
           </head>
@@ -2427,6 +2596,16 @@
             </div>
             ${p.instructions ? `<div class="inst"><strong>උපදෙස්:</strong> ${esc(p.instructions)}</div>` : ""}
             ${qHtml}
+            <div class="sig-section">
+              <div class="sig-box">
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
+                <div class="sig-sub">Class Teacher's Signature</div>
+              </div>
+              <div class="sig-box">
+                <div class="sig-line">විදුහල්පතිගේ අත්සන</div>
+                <div class="sig-sub">Principal's Signature</div>
+              </div>
+            </div>
           </body>
         </html>
       `);
