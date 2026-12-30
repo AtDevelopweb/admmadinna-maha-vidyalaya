@@ -623,8 +623,6 @@
         </div>
         <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:11px;">Login to Dashboard</button>
       </form>
-    
-      </div>
     </div>
   </div>
 
@@ -799,7 +797,22 @@
     let finTypeFilter = "ALL";
     let sbReady = false;
     let isSyncing = false;
+    let pendingPush = false;
     let lastHash = "";
+
+    function hasAnyLocalRecords(obj) {
+      if (!obj || typeof obj !== "object") return false;
+      const keys = [
+        "students", "teachers", "classes", "subjects", "attendance",
+        "exams", "results", "timetable", "progressBook", "notices",
+        "reports", "progressFiles", "staffDetails", "finance",
+        "leaveHoliday", "academicDetails", "assets"
+      ];
+      if (keys.some(k => Array.isArray(obj[k]) && obj[k].length > 0)) return true;
+      if ((Number(obj.openingBalance) || 0) !== 0) return true;
+      if (obj.calendarNotes && Object.keys(obj.calendarNotes).length > 0) return true;
+      return false;
+    }
 
     function ensureDefaultAccounts() {
       if (!Array.isArray(db.users)) db.users = [];
@@ -843,73 +856,88 @@
 
     async function sbFetch() {
       const url = `${SB_CONFIG.url}/rest/v1/${SB_CONFIG.table}?id=eq.${encodeURIComponent(SB_CONFIG.recordId)}&select=data,updated_at`;
-      const res = await fetch(url, { method: "GET", headers: sbHeaders() });
+      const res = await fetch(url, { method: "GET", headers: sbHeaders(), cache: "no-store" });
       if (!res.ok) throw new Error(`GET ${res.status}`);
       const rows = await res.json();
       return rows.length ? rows[0].data : null;
     }
 
     async function sbPush() {
+      ensureDefaultAccounts();
       const url = `${SB_CONFIG.url}/rest/v1/${SB_CONFIG.table}?on_conflict=id`;
       const body = [{ id: SB_CONFIG.recordId, data: db, updated_at: new Date().toISOString() }];
       const res = await fetch(url, { method: "POST", headers: sbHeaders(), body: JSON.stringify(body) });
       if (!res.ok) throw new Error(`POST ${res.status}`);
+      lastHash = JSON.stringify(db);
       return await res.json();
     }
 
     function setSyncBadge(mode, text) {
       const pill = document.getElementById("syncPill");
+      if (!pill) return;
       pill.className = "sync-pill" + (mode ? " " + mode : "");
       document.getElementById("syncPillText").textContent = text;
     }
 
     async function syncCloud(forcePush = false) {
+      if (forcePush) pendingPush = true;
       if (isSyncing) return;
       isSyncing = true;
-      setSyncBadge("syncing", "Connecting Supabase...");
+      if (pendingPush) setSyncBadge("syncing", "Saving to Supabase...");
+
       try {
         const cloud = await sbFetch();
+        const cloudHasData = cloud && hasAnyLocalRecords(cloud);
+        const localHasData = hasAnyLocalRecords(db);
+
         if (!sbReady) {
-          if (cloud && Array.isArray(cloud.users) && cloud.users.length) {
+          if (cloudHasData) {
             db = { ...db, ...cloud, fileLabels: { ...DEFAULT_FILE_NAMES, ...(cloud.fileLabels || {}) } };
             ensureDefaultAccounts();
             saveLocal();
             lastHash = JSON.stringify(db);
             sbReady = true;
             setSyncBadge("", "Supabase + Local Storage");
-          } else {
-            ensureDefaultAccounts();
+            render();
+          } else if (localHasData) {
             sbReady = true;
             await sbPush();
-            lastHash = JSON.stringify(db);
+            setSyncBadge("", "Supabase + Local Storage");
+          } else {
+            sbReady = true;
+            if (cloud) {
+              db = { ...db, ...cloud, fileLabels: { ...DEFAULT_FILE_NAMES, ...(cloud.fileLabels || {}) } };
+              ensureDefaultAccounts();
+              saveLocal();
+              lastHash = JSON.stringify(db);
+            }
             setSyncBadge("", "Supabase + Local Storage");
           }
-          render();
-          return;
         }
-        if (forcePush) {
-          ensureDefaultAccounts();
+
+        if (pendingPush) {
           await sbPush();
-          lastHash = JSON.stringify(db);
+          pendingPush = false;
           setSyncBadge("", "Supabase + Local Storage");
-          return;
-        }
-        if (cloud) {
+        } else if (cloud) {
           const nextHash = JSON.stringify(cloud);
-          if (nextHash !== lastHash) {
+          if (nextHash !== lastHash && (cloudHasData || !localHasData)) {
             db = { ...db, ...cloud, fileLabels: { ...DEFAULT_FILE_NAMES, ...(cloud.fileLabels || {}) } };
             ensureDefaultAccounts();
             saveLocal();
             lastHash = nextHash;
             render();
           }
+          setSyncBadge("", "Supabase + Local Storage");
         }
-        setSyncBadge("", "Supabase + Local Storage");
       } catch (e) {
         console.error(e);
         setSyncBadge("error", "Sync Error");
       } finally {
         isSyncing = false;
+        if (pendingPush) {
+          syncCloud(true);
+        }
       }
     }
 
@@ -1035,7 +1063,6 @@
       const exp = db.finance.filter(x => x.type === "Expense").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const bal = opening + inc - exp;
 
-      // Gender breakdown (with clean visual fallback when empty)
       let boys = 0, girls = 0;
       db.students.forEach(s => {
         const g = String(s.gender || "").toLowerCase();
@@ -1049,7 +1076,6 @@
         ? `conic-gradient(#3b82f6 0% ${boyPct}%, #14b8a6 ${boyPct}% 100%)`
         : `conic-gradient(#e2e8f0 0% 55%, #cbd5e1 55% 100%)`;
 
-      // Attendance bar data (Mon - Sat)
       const daysOrder = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
       const classList = [...new Set(db.students.map(s => s.classSection).filter(Boolean))];
       const attRows = db.attendance.filter(a => dashAttClass === "ALL" || String(a.classSection) === String(dashAttClass));
@@ -1059,7 +1085,7 @@
         const matching = attRows.filter(a => {
           if (!a.date) return false;
           const dt = new Date(a.date + "T00:00:00");
-          const w = dt.getDay(); // 1=Mon..6=Sat
+          const w = dt.getDay();
           return w === idx + 1;
         });
         if (matching.length) {
@@ -1067,7 +1093,6 @@
           const ab = matching.filter(x => x.status === "Absent").length;
           return { day: dName, present: pr, absent: ab };
         }
-        // Fallback visual bars when no attendance records exist yet
         const samplePresent = [78, 68, 74, 58, 70, 82];
         const sampleAbsent = [22, 16, 20, 18, 15, 10];
         return {
@@ -1080,7 +1105,6 @@
       const maxBarVal = Math.max(20, ...dayStats.map(d => Math.max(d.present, d.absent)));
       const yTicks = [0, Math.round(maxBarVal * 0.25), Math.round(maxBarVal * 0.5), Math.round(maxBarVal * 0.75), maxBarVal];
 
-      // Notices list (real notices + clean placeholders if empty)
       const realNotices = Array.isArray(db.notices) ? db.notices : [];
       const noticesToShow = realNotices.length
         ? realNotices.slice(0, 4).map((n, i) => ({
@@ -1098,7 +1122,6 @@
             { id: "ph4", title: "Inter-school competitions & circulars", date: "General", views: "—", highlight: false, isReal: false }
           ];
 
-      // Mini Calendar for dashCalYear / dashCalMonth
       const mNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
       const firstDowMon = (new Date(dashCalYear, dashCalMonth, 1).getDay() + 6) % 7;
       const daysInMonth = new Date(dashCalYear, dashCalMonth + 1, 0).getDate();
@@ -1113,7 +1136,6 @@
       const selNoteText = db.calendarNotes?.[dashSelectedDay] || (Object.keys(db.calendarNotes || {}).length ? "No event note on this date." : "Click any date to add an event note.");
 
       container.innerHTML = `
-        <!-- TOP 4 KPI CARDS -->
         <div class="dash-kpi-row">
           <div class="dash-kpi-card" style="cursor:pointer;" onclick="switchTab('students')">
             <div class="dash-kpi-ico">🎓</div>
@@ -1148,7 +1170,6 @@
           </div>
         </div>
 
-        <!-- MIDDLE ROW: GENDER DONUT + ATTENDANCE BAR -->
         <div class="dash-mid-grid">
           <div class="dash-box">
             <div class="dash-box-head">
@@ -1214,7 +1235,6 @@
           </div>
         </div>
 
-        <!-- BOTTOM ROW: NOTICE BOARD + EVENT CALENDAR -->
         <div class="dash-bot-grid">
           <div class="dash-box">
             <div class="dash-box-head">
@@ -1666,7 +1686,7 @@
 
     function renderAttendance(container,p){setHead("Attendance","Attendance");const filtered=db.students.filter(s=>(attGradeFilter==="ALL"||String(s.grade)===String(attGradeFilter))&&(attClassFilter==="ALL"||String(s.classSection)===String(attClassFilter)));const getSt=(s)=>db.attendance.find(a=>a.date===attDate&&String(a.admissionNo)===String(s.admissionNo))?.status||"Present";const cnt={Present:0,Absent:0,Late:0,Leave:0};filtered.forEach(s=>{cnt[getSt(s)]++;});container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">☑️ Class Attendance Sheet</div><div class="card-sub">Select date, grade &amp; registered class, then tick Present / Absent / Late / Leave.</div></div><button class="btn btn-light" onclick="openSingleAtt()" ${p.edit?"":"disabled"}>+ Single Record</button></div><div class="filter-panel"><div class="field" style="margin:0;"><label>Date</label><input type="date" value="${esc(attDate)}" onchange="attDate=this.value;render()"/></div><div class="field" style="margin:0;"><label>Grade (1–13)</label><select onchange="attGradeFilter=this.value;render()"><option value="ALL">All Grades</option>${Array.from({length:13},(_,i)=>i+1).map(g=>`<option value="${g}" ${String(attGradeFilter)===String(g)?"selected":""}>Grade ${g}</option>`).join("")}</select></div><div class="field" style="margin:0;"><label>Class / Section</label><select onchange="attClassFilter=this.value;render()"><option value="ALL">All Classes</option>${[...new Set(db.students.map(s=>s.classSection).filter(Boolean))].map(c=>`<option value="${esc(c)}" ${attClassFilter===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div><button class="btn btn-primary" onclick="render()">Load Students</button></div><div class="att-summary"><div class="chip-row"><span class="stat-chip" style="background:#f1f5f9;">Total: ${filtered.length}</span><span class="stat-chip" style="background:#dcfce7;color:#15803d;">✓ Present: ${cnt.Present}</span><span class="stat-chip" style="background:#fee2e2;color:#b91c1c;">✕ Absent: ${cnt.Absent}</span><span class="stat-chip" style="background:#fef3c7;color:#b45309;">↺ Late: ${cnt.Late}</span><span class="stat-chip" style="background:#dbeafe;color:#1d4ed8;">i Leave: ${cnt.Leave}</span></div><div class="chip-row"><button class="btn btn-light" onclick="bulkAtt('Present')" ${p.edit?"":"disabled"}>✓ All Present</button><button class="btn btn-light" style="background:#fef2f2;color:#b91c1c;" onclick="bulkAtt('Absent')" ${p.edit?"":"disabled"}>✕ All Absent</button></div></div><div class="table-wrap"><table><thead><tr><th>#</th><th>ADMISSION NO.</th><th>STUDENT NAME</th><th>GRADE / CLASS</th><th>MARK ATTENDANCE</th><th>REMARKS</th></tr></thead><tbody>${filtered.map((s,i)=>{const st=getSt(s);return`<tr><td>${i+1}</td><td><strong>${esc(s.admissionNo)}</strong></td><td>${esc(s.fullName)}</td><td><span class="grade-pill">${esc(s.grade)} ${esc(s.classSection)}</span></td><td>${["Present","Absent","Late","Leave"].map(o=>`<button class="att-btn ${st===o?"active-"+o.toLowerCase():""}" onclick="markOneAtt('${esc(s.admissionNo)}','${esc(s.fullName)}','${esc(s.grade)}','${esc(s.classSection)}','${o}')" ${p.edit?"":"disabled"}>${o}</button>`).join("")}</td><td><input placeholder="Optional note" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;"/></td></tr>`;}).join("")}</tbody></table></div></div>`;}
     window.markOneAtt=async function(adm,nm,gr,cl,st){if(!can("edit"))return;const idx=db.attendance.findIndex(a=>a.date===attDate&&String(a.admissionNo)===String(adm));const row={id:idx!==-1?db.attendance[idx].id:("att_"+Date.now()+"_"+adm),date:attDate,admissionNo:adm,studentName:nm,grade:gr,classSection:cl,status:st};if(idx!==-1)db.attendance[idx]=row;else db.attendance.push(row);saveLocal();render();await syncCloud(true);};
-    window.bulkAtt=async function(st){if(!can("edit"))return;db.students.forEach(s=>markOneAtt(s.admissionNo,s.fullName,s.grade,s.classSection,st));};
+    window.bulkAtt=async function(st){if(!can("edit"))return;db.students.forEach(s=>{const idx=db.attendance.findIndex(a=>a.date===attDate&&String(a.admissionNo)===String(s.admissionNo));const row={id:idx!==-1?db.attendance[idx].id:("att_"+Date.now()+"_"+s.admissionNo),date:attDate,admissionNo:s.admissionNo,studentName:s.fullName,grade:s.grade,classSection:s.classSection,status:st};if(idx!==-1)db.attendance[idx]=row;else db.attendance.push(row);});saveLocal();render();await syncCloud(true);};
     window.openSingleAtt=function(){if(!can("edit"))return;openModal("Add Attendance","Fill in the fields below and click Save record",`<div class="form-grid"><div class="field"><label>Date *</label><input id="a_d" type="date" value="${esc(attDate)}" required/></div><div class="field"><label>Student admission no. *</label><input id="a_a" required/></div><div class="field"><label>Student name</label><input id="a_n"/></div><div class="field"><label>Grade</label><input id="a_g"/></div><div class="field"><label>Class</label><input id="a_c"/></div><div class="field"><label>Status</label><select id="a_s"><option>Present</option><option>Absent</option><option>Late</option><option>Leave</option></select></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveSingleAtt()">Save record</button>`);};
     window.saveSingleAtt=async function(){if(!can("edit"))return;db.attendance.push({id:"att_"+Date.now(),date:document.getElementById("a_d").value,admissionNo:document.getElementById("a_a").value.trim(),studentName:document.getElementById("a_n").value.trim(),grade:document.getElementById("a_g").value.trim(),classSection:document.getElementById("a_c").value.trim(),status:document.getElementById("a_s").value});saveLocal();closeModal();render();await syncCloud(true);};
 
@@ -1709,18 +1729,16 @@
     document.getElementById("logoutBtn").addEventListener("click",logout);
     document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 
+    document.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+    });
+
     loadLocal();
     syncCloud(false);
-    setInterval(()=>{if(currentUser&&sbReady)syncCloud(false);},3000);
+    setInterval(()=>{if(currentUser&&sbReady&&!isSyncing)syncCloud(false);},30000);
 
     const saved=sessionStorage.getItem(SESSION_KEY);
     if(saved){try{const s=JSON.parse(saved);const found=db.users.find(u=>u.username.toLowerCase()===String(s.username).toLowerCase());if(found)enterApp(found);}catch(_){}}
   </script>
-
-  <script>
-  document.addEventListener("contextmenu", function (e) {
-    e.preventDefault();
-  });
-</script>
 </body>
 </html>
