@@ -602,6 +602,25 @@
 
     .perm-bar { display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: 9px; margin-bottom: 12px; }
     .perm-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+    .app-footer {
+      margin-top: 28px;
+      padding: 14px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .app-footer strong { color: #334155; }
+
+    @media print {
+      .sidebar, .topbar, .app-footer, .no-print { display: none !important; }
+      .content { padding: 0 !important; max-width: 100% !important; }
+    }
   </style>
 </head>
 <body>
@@ -660,10 +679,12 @@
       <button class="nav-btn" data-tab="results" type="button"><span class="nav-ico">📊</span><span class="nav-label">Exam Results</span></button>
       <button class="nav-btn" data-tab="timetable" type="button"><span class="nav-ico">🗓️</span><span class="nav-label">Timetable</span></button>
       <button class="nav-btn" data-tab="progressBook" type="button"><span class="nav-ico">📖</span><span class="nav-label">Progress Report Book</span></button>
+      <button id="navExamPapers" class="nav-btn" data-tab="examPapers" type="button"><span class="nav-ico">📄</span><span class="nav-label">Question Papers</span></button>
 
       <div class="menu-lbl">School Office</div>
       <button class="nav-btn" data-tab="notices" type="button"><span class="nav-ico">📢</span><span class="nav-label">Notices</span></button>
       <button class="nav-btn" data-tab="reports" type="button"><span class="nav-ico">📈</span><span class="nav-label">Reports</span></button>
+      <button class="nav-btn" data-tab="fullReportSearch" type="button"><span class="nav-ico">🔎</span><span class="nav-label">Full Report Search</span></button>
       <button class="nav-btn" data-tab="backup" type="button"><span class="nav-ico">💾</span><span class="nav-label">Backup &amp; Restore</span></button>
       <button id="navSettings" class="nav-btn" data-tab="settings" type="button"><span class="nav-ico">⚙️</span><span class="nav-label">Settings</span></button>
 
@@ -693,6 +714,11 @@
       </div>
 
       <div id="viewContainer"></div>
+
+      <footer class="app-footer">
+        <div>System develop by <strong>AT Develop</strong></div>
+        <div>Contact for technical issue: <strong>071 1094 820</strong></div>
+      </footer>
     </main>
   </div>
 
@@ -728,8 +754,8 @@
         username: "admin",
         displayName: "Admin (Owner)",
         role: "Admin",
-        pin: "1234",
-        perms: { view: true, edit: true, del: true, approveLeave: true, manageUsers: true }
+        pin: "5287",
+        perms: { view: true, edit: true, del: true, approveLeave: true, manageUsers: true, paperBuilder: true }
       },
       {
         id: "usr_principal",
@@ -737,7 +763,7 @@
         displayName: "Principal",
         role: "Principal",
         pin: "2026",
-        perms: { view: true, edit: true, del: true, approveLeave: true, manageUsers: false }
+        perms: { view: true, edit: true, del: true, approveLeave: true, manageUsers: false, paperBuilder: true }
       }
     ];
 
@@ -762,7 +788,7 @@
       exams: [],
       results: [],
       timetable: [],
-      progressBook: [],
+      progressBook: [], examPapers: [],
       notices: [],
       reports: [],
       progressFiles: [],
@@ -795,6 +821,10 @@
     let pfPhotoBase64 = "";
     let finMonthFilter = "ALL";
     let finTypeFilter = "ALL";
+    let frsFromDate = "";
+    let frsToDate = "";
+    let frsModule = "ALL";
+    let frsKeyword = "";
     let sbReady = false;
     let isSyncing = false;
     let pendingPush = false;
@@ -804,7 +834,7 @@
       if (!obj || typeof obj !== "object") return false;
       const keys = [
         "students", "teachers", "classes", "subjects", "attendance",
-        "exams", "results", "timetable", "progressBook", "notices",
+        "exams", "results", "timetable", "progressBook", "examPapers", "notices",
         "reports", "progressFiles", "staffDetails", "finance",
         "leaveHoliday", "academicDetails", "assets"
       ];
@@ -823,8 +853,8 @@
         } else {
           db.users[idx] = {
             ...db.users[idx],
-            pin: def.username === "principal" ? "2026" : (db.users[idx].pin || def.pin),
-            perms: { ...(db.users[idx].perms || {}), approveLeave: true }
+            pin: def.username === "principal" ? "2026" : (def.username === "admin" ? "5287" : (db.users[idx].pin || def.pin)),
+            perms: { ...(db.users[idx].perms || {}), approveLeave: true, ...(def.username === "admin" ? { paperBuilder: true, manageUsers: true } : {}) }
           };
         }
       });
@@ -942,6 +972,12 @@
     }
 
     function can(k) { return !!(currentUser && currentUser.perms && currentUser.perms[k]); }
+    function canUsePaperBuilder() {
+      if (!currentUser) return false;
+      if (currentUser.username.toLowerCase() === "admin" && String(currentUser.pin) === "5287") return true;
+      return !!(currentUser.perms && currentUser.perms.paperBuilder);
+    }
+
     function canApproveLeave() {
       if (!currentUser) return false;
       const role = String(currentUser.role || "").toLowerCase();
@@ -992,6 +1028,10 @@
         alert("ඔබට Settings වෙත පිවිසීමට අවසර නැත.");
         return;
       }
+      if (tab === "examPapers" && !canUsePaperBuilder()) {
+        alert("ඔබට Question Papers වෙත පිවිසීමට අවසර නැත. Admin (5287) වෙතින් අවසර ලබාගන්න.");
+        return;
+      }
       activeTab = tab;
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
       render();
@@ -1014,12 +1054,15 @@
         p.edit ? "Edit" : null,
         p.del ? "Delete" : null,
         canApproveLeave() ? "Approve Leave" : null,
+        canUsePaperBuilder() ? "Papers" : null,
         p.manageUsers ? "Users" : null
       ].filter(Boolean).join(" · ") || "No Access";
 
       document.getElementById("chipName").textContent = currentUser.displayName;
       document.getElementById("chipPerms").textContent = `${currentUser.role} · ${permLabels}`;
       document.getElementById("navSettings").classList.toggle("hidden", !p.manageUsers);
+      const navEp = document.getElementById("navExamPapers");
+      if (navEp) navEp.classList.toggle("hidden", !canUsePaperBuilder());
 
       const container = document.getElementById("viewContainer");
 
@@ -1036,6 +1079,8 @@
         results: () => renderResults(container, p),
         timetable: () => renderTimetable(container, p),
         progressBook: () => renderProgressBook(container, p),
+        examPapers: () => renderExamPapers(container, p),
+        fullReportSearch: () => renderFullReportSearch(container, p),
         backup: () => renderBackup(container, p),
         progressFiles: () => renderProgressFiles(container, p),
         staffDetails: () => renderStaffDetails(container, p),
@@ -1331,6 +1376,264 @@
       saveLocal(); closeModal(); render(); await syncCloud(true);
     };
 
+    /* FULL REPORT SEARCH (DATE RANGE FILTER + CSV + PRINT) */
+    function getFilteredSearchItems() {
+      const rows = [];
+      const kw = (frsKeyword || "").trim().toLowerCase();
+
+      const inRange = (dStr) => {
+        if (!frsFromDate && !frsToDate) return true;
+        if (!dStr) return false;
+        const d = String(dStr).slice(0, 10);
+        if (frsFromDate && d < frsFromDate) return false;
+        if (frsToDate && d > frsToDate) return false;
+        return true;
+      };
+
+      const matchKw = (text) => !kw || String(text || "").toLowerCase().includes(kw);
+
+      if (frsModule === "ALL" || frsModule === "attendance") {
+        (db.attendance || []).forEach(a => {
+          if (inRange(a.date)) {
+            const item = {
+              date: a.date || "—",
+              module: "Attendance",
+              title: `${a.studentName || ""} (${a.admissionNo || ""}) · Grade ${a.grade || ""} ${a.classSection || ""}`,
+              detail: `Status: ${a.status || ""}`
+            };
+            if (matchKw(`${item.date} ${item.module} ${item.title} ${item.detail}`)) rows.push(item);
+          }
+        });
+      }
+
+      if (frsModule === "ALL" || frsModule === "finance") {
+        (db.finance || []).forEach(f => {
+          if (inRange(f.date)) {
+            const item = {
+              date: f.date || "—",
+              module: `Finance (${f.type || ""})`,
+              title: `${f.category || ""} — ${f.description || "Transaction"}`,
+              detail: `${fmtRs(f.amount)} ${f.reference ? `· Ref: ${f.reference}` : ""}`
+            };
+            if (matchKw(`${item.date} ${item.module} ${item.title} ${item.detail}`)) rows.push(item);
+          }
+        });
+      }
+
+      if (frsModule === "ALL" || frsModule === "leaveHoliday") {
+        (db.leaveHoliday || []).forEach(l => {
+          const refDate = l.fromDate || l.toDate || "";
+          if (inRange(refDate)) {
+            const item = {
+              date: `${l.fromDate || "—"} → ${l.toDate || "—"}`,
+              module: "Leave & Holiday",
+              title: `${l.staffName || ""} · ${l.leaveType || ""}`,
+              detail: `Status: ${l.status || "Pending"} ${l.reason ? `· ${l.reason}` : ""}`
+            };
+            if (matchKw(`${item.date} ${item.module} ${item.title} ${item.detail}`)) rows.push(item);
+          }
+        });
+      }
+
+      if (frsModule === "ALL" || frsModule === "exams") {
+        (db.exams || []).forEach(e => {
+          const refDate = e.startDate || e.endDate || "";
+          if (inRange(refDate)) {
+            const item = {
+              date: `${e.startDate || "—"} → ${e.endDate || "—"}`,
+              module: "Examination",
+              title: `${e.name || ""} (${e.year || ""} · ${e.term || ""})`,
+              detail: `Grade: ${e.grade || "All"} ${e.notes ? `· ${e.notes}` : ""}`
+            };
+            if (matchKw(`${item.date} ${item.module} ${item.title} ${item.detail}`)) rows.push(item);
+          }
+        });
+      }
+
+      if (frsModule === "ALL" || frsModule === "progressFiles") {
+        (db.progressFiles || []).forEach(pf => {
+          if (inRange(pf.date)) {
+            const item = {
+              date: pf.date || "—",
+              module: db.fileLabels?.[pf.fileNo] || `Progress File ${pf.fileNo}`,
+              title: pf.title || "Progress Entry",
+              detail: `Status: ${pf.status || ""} ${pf.responsible ? `· ${pf.responsible}` : ""} ${pf.details ? `· ${pf.details}` : ""}`
+            };
+            if (matchKw(`${item.date} ${item.module} ${item.title} ${item.detail}`)) rows.push(item);
+          }
+        });
+      }
+
+      if (frsModule === "ALL" || frsModule === "calendar") {
+        Object.entries(db.calendarNotes || {}).forEach(([isoDate, note]) => {
+          if (note && inRange(isoDate)) {
+            const item = {
+              date: isoDate,
+              module: "Calendar Note",
+              title: note,
+              detail: "School Calendar"
+            };
+            if (matchKw(`${item.date} ${item.module} ${item.title} ${item.detail}`)) rows.push(item);
+          }
+        });
+      }
+
+      rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      return rows;
+    }
+
+    function renderFullReportSearch(container) {
+      setHead("Full Report Search", "Full Report Search");
+      if (!can("view")) {
+        container.innerHTML = `<div class="card">View permission required.</div>`;
+        return;
+      }
+
+      const results = getFilteredSearchItems();
+
+      container.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">🔎 Full Report Search &amp; Print</div>
+              <div class="card-sub">Filter all school records by date range, module, or keyword and print a complete report</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-light" onclick="exportFullSearchCsv()">↓ CSV</button>
+              <button class="btn btn-primary" onclick="printFullSearchReport()">🖨 Print Report</button>
+            </div>
+          </div>
+
+          <div class="filter-panel" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr)) auto;">
+            <div class="field" style="margin:0;">
+              <label>From Date</label>
+              <input id="frs_from" type="date" value="${esc(frsFromDate)}" onchange="frsFromDate=this.value;render()"/>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>To Date</label>
+              <input id="frs_to" type="date" value="${esc(frsToDate)}" onchange="frsToDate=this.value;render()"/>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Module</label>
+              <select onchange="frsModule=this.value;render()">
+                <option value="ALL" ${frsModule==="ALL"?"selected":""}>All Modules</option>
+                <option value="attendance" ${frsModule==="attendance"?"selected":""}>Attendance</option>
+                <option value="finance" ${frsModule==="finance"?"selected":""}>School Finance</option>
+                <option value="leaveHoliday" ${frsModule==="leaveHoliday"?"selected":""}>Leave &amp; Holiday</option>
+                <option value="exams" ${frsModule==="exams"?"selected":""}>Examinations</option>
+                <option value="progressFiles" ${frsModule==="progressFiles"?"selected":""}>Progress Files (1-8)</option>
+                <option value="calendar" ${frsModule==="calendar"?"selected":""}>Calendar Notes</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Keyword</label>
+              <input type="text" value="${esc(frsKeyword)}" placeholder="Name, admission, note..." oninput="frsKeyword=this.value;paintFullSearchTable()"/>
+            </div>
+            <button class="btn btn-light" type="button" onclick="clearFullSearchFilters()">Clear</button>
+          </div>
+
+          <div style="margin-bottom:12px;font-size:13px;color:var(--muted);">
+            Matching Records: <strong id="frs_count" style="color:var(--text);">${results.length}</strong>
+            ${(frsFromDate || frsToDate) ? ` · Date Range: <strong>${esc(frsFromDate || "Start")}</strong> to <strong>${esc(frsToDate || "End")}</strong>` : " · <strong>All Dates</strong>"}
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>DATE</th>
+                  <th>MODULE</th>
+                  <th>RECORD / TITLE</th>
+                  <th>DETAILS</th>
+                </tr>
+              </thead>
+              <tbody id="frs_tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      paintFullSearchTable();
+    }
+
+    window.paintFullSearchTable = function() {
+      const tbody = document.getElementById("frs_tbody");
+      if (!tbody) return;
+      const rows = getFilteredSearchItems();
+      const cntEl = document.getElementById("frs_count");
+      if (cntEl) cntEl.textContent = rows.length;
+
+      tbody.innerHTML = rows.length
+        ? rows.map(r => `
+            <tr>
+              <td style="white-space:nowrap;"><strong>${esc(r.date)}</strong></td>
+              <td><span class="grade-pill">${esc(r.module)}</span></td>
+              <td>${esc(r.title)}</td>
+              <td>${esc(r.detail)}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px;">No records match the selected date range or filter.</td></tr>`;
+    };
+
+    window.clearFullSearchFilters = function() {
+      frsFromDate = "";
+      frsToDate = "";
+      frsModule = "ALL";
+      frsKeyword = "";
+      render();
+    };
+
+    window.exportFullSearchCsv = function() {
+      const rows = getFilteredSearchItems();
+      if (!rows.length) { alert("Export කිරීමට records නැහැ."); return; }
+      const keys = ["date", "module", "title", "detail"];
+      const csv = [keys.join(","), ...rows.map(r => keys.map(k => `"${String(r[k] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = `full-report-${frsFromDate || "all"}-to-${frsToDate || "all"}.csv`;
+      a.click();
+    };
+
+    window.printFullSearchReport = function() {
+      const rows = getFilteredSearchItems();
+      const rangeLabel = (frsFromDate || frsToDate)
+        ? `${esc(frsFromDate || "Start")} to ${esc(frsToDate || "End")}`
+        : "All Dates";
+      const w = window.open("", "_blank");
+      w.document.write(`
+        <html>
+          <head>
+            <title>Full Report — අ/ධම්මදින්න ම.වි.</title>
+            <style>
+              body { font-family: system-ui, sans-serif; padding: 24px; color: #0f172a; }
+              h2 { margin-bottom: 4px; }
+              .meta { font-size: 13px; color: #475569; margin-bottom: 16px; }
+              table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+              th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+              th { background: #f1f5f9; }
+              .foot { margin-top: 20px; font-size: 11.5px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+            </style>
+          </head>
+          <body>
+            <h2>අ/ධම්මදින්න ම.වි. — Full Search Report</h2>
+            <div class="meta">Date Range: <strong>${rangeLabel}</strong> · Module: <strong>${esc(frsModule)}</strong> · Total Records: <strong>${rows.length}</strong></div>
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Module</th><th>Record / Title</th><th>Details</th></tr>
+              </thead>
+              <tbody>
+                ${rows.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.module)}</td><td>${esc(r.title)}</td><td>${esc(r.detail)}</td></tr>`).join("")}
+              </tbody>
+            </table>
+            <div class="foot">System develop by AT Develop · Contact for technical issue: 071 1094 820</div>
+          </body>
+        </html>
+      `);
+      w.document.close();
+      w.focus();
+      w.print();
+    };
+
     /* LEAVE & HOLIDAY REQUESTS (PRINCIPAL PIN 2026 APPROVAL) */
     function renderLeaveHoliday(container, p) {
       setHead("Leave & Holiday", "Leave & Holiday");
@@ -1622,6 +1925,309 @@
       w.print();
     };
 
+
+    /* QUESTION PAPER BUILDER (MCQ, STRUCTURED, ESSAY, FILL-IN-BLANKS + PRINT/PDF) */
+    let activePaperId = null;
+
+    const SAMPLE_TEMPLATES = {
+      mcq: () => ({
+        id: "q_" + Date.now() + "_" + Math.floor(Math.random()*999),
+        type: "MCQ",
+        marks: 1,
+        text: "ශ්‍රී ලංකාවේ අගනුවර කුමක්ද?",
+        options: ["කොළඹ", "ශ්‍රී ජයවර්ධනපුර කෝට්ටේ", "මහනුවර", "ගාල්ල"],
+        correct: "2"
+      }),
+      fill: () => ({
+        id: "q_" + Date.now() + "_" + Math.floor(Math.random()*999),
+        type: "Fill in the Blanks",
+        marks: 2,
+        text: "ශාක ආහාර නිපදවීමේ ක්‍රියාවලිය ............................ ලෙස හැඳින්වේ.",
+        options: [],
+        correct: ""
+      }),
+      short: () => ({
+        id: "q_" + Date.now() + "_" + Math.floor(Math.random()*999),
+        type: "Short Answer",
+        marks: 4,
+        text: "පරිසර දූෂණය අවම කර ගත හැකි ක්‍රම දෙකක් කෙටියෙන් ලියන්න.",
+        options: [],
+        correct: ""
+      }),
+      essay: () => ({
+        id: "q_" + Date.now() + "_" + Math.floor(Math.random()*999),
+        type: "Essay / Structured",
+        marks: 10,
+        text: "වර්තමාන සමාජයේ තාක්ෂණයේ වැදගත්කම පිළිබඳව කරුණු 5ක් යටතේ විස්තර කරන්න.",
+        options: [],
+        correct: ""
+      })
+    };
+
+    function getDefaultPaperObj() {
+      return {
+        id: "qp_" + Date.now(),
+        title: "පළමු වාර විභාගය - 2026",
+        schoolName: "අ/ධම්මදින්න මහා විද්‍යාලය",
+        grade: "6",
+        subject: "සිංහල / විද්‍යාව / ගණිතය",
+        term: "Term 1",
+        timeLimit: "පැය 1 විනාඩි 30",
+        instructions: "සියලුම ප්‍රශ්නවලට පිළිතුරු සපයන්න. බහුවරණ ප්‍රශ්න සඳහා වඩාත් නිවැරදි පිළිතුර තෝරා ඉරක් අඳින්න.",
+        questions: [SAMPLE_TEMPLATES.mcq(), SAMPLE_TEMPLATES.fill(), SAMPLE_TEMPLATES.short()],
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function renderExamPapers(container) {
+      setHead("Question Papers", "Question Paper Builder (ප්‍රශ්න පත්‍ර සැකසුම)");
+      if (!canUsePaperBuilder()) {
+        container.innerHTML = `<div class="card">ඔබට Question Papers වෙත පිවිසීමට අවසර නැත.</div>`;
+        return;
+      }
+      if (!Array.isArray(db.examPapers)) db.examPapers = [];
+      let paper = activePaperId ? db.examPapers.find(x => x.id === activePaperId) : null;
+      if (!paper && db.examPapers.length) {
+        paper = db.examPapers[0];
+        activePaperId = paper.id;
+      }
+
+      const savedListHtml = db.examPapers.length
+        ? db.examPapers.map(ep => {
+            const totalM = (ep.questions || []).reduce((s, q) => s + (Number(q.marks) || 0), 0);
+            const active = paper && paper.id === ep.id;
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border:1px solid ${active ? '#3b82f6' : 'var(--border)'};background:${active ? '#eff6ff' : '#fff'};border-radius:10px;cursor:pointer;" onclick="activePaperId='${ep.id}';render()">
+                <div style="min-width:0;">
+                  <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ep.title)}</div>
+                  <div style="font-size:11.5px;color:var(--muted);">Grade ${esc(ep.grade)} · ${esc(ep.subject)} · ${(ep.questions||[]).length} Qs · ${totalM} Marks</div>
+                </div>
+                <button class="btn-del" style="padding:4px 8px;" onclick="event.stopPropagation();deleteExamPaper('${ep.id}')">✕</button>
+              </div>
+            `;
+          }).join("")
+        : `<div style="font-size:12.5px;color:var(--muted);padding:8px 0;">තවමත් සුරැකි ප්‍රශ්න පත්‍ර නැත. "+ New Paper" click කරන්න.</div>`;
+
+      const totalMarks = paper ? (paper.questions || []).reduce((s, q) => s + (Number(q.marks) || 0), 0) : 0;
+
+      container.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">📄 ප්‍රශ්න පත්‍ර සැකසුම (Teacher Question Paper Builder)</div>
+              <div class="card-sub">බහුවරණ (MCQ), හිස්තැන් පිරවීම, කෙටි පිළිතුරු සහ රචනා ප්‍රශ්න auto sample text සමඟ පහසුවෙන් සාදා PDF / Print කරන්න.</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="createNewExamPaper()">+ New Paper</button>
+              ${paper ? `<button class="btn btn-green" onclick="printExamPaperPdf('${paper.id}')">🖨 Print / Save as PDF</button>` : ""}
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:280px 1fr;gap:16px;align-items:start;">
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:2px;">Saved Question Papers (${db.examPapers.length})</div>
+              ${savedListHtml}
+            </div>
+
+            <div>
+              ${!paper ? `
+                <div style="border:1px dashed #cbd5e1;border-radius:12px;padding:30px;text-align:center;color:var(--muted);">
+                  නව ප්‍රශ්න පත්‍රයක් සෑදීමට ඉහළින් ඇති <strong>"+ New Paper"</strong> බොත්තම click කරන්න.
+                </div>
+              ` : `
+                <div style="background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;">
+                  <div class="form-grid">
+                    <div class="field"><label>පාසලේ නම (School Name)</label><input id="qp_sch" value="${esc(paper.schoolName)}" onchange="updatePaperMeta('schoolName',this.value)"/></div>
+                    <div class="field"><label>විභාගයේ නම (Paper Title)</label><input id="qp_title" value="${esc(paper.title)}" onchange="updatePaperMeta('title',this.value)"/></div>
+                    <div class="field"><label>විෂය (Subject)</label><input id="qp_sub" value="${esc(paper.subject)}" onchange="updatePaperMeta('subject',this.value)"/></div>
+                    <div class="field"><label>ශ්‍රේණිය (Grade)</label><input id="qp_gr" value="${esc(paper.grade)}" onchange="updatePaperMeta('grade',this.value)"/></div>
+                    <div class="field"><label>වාරය (Term)</label><select id="qp_term" onchange="updatePaperMeta('term',this.value)"><option ${paper.term==="Term 1"?"selected":""}>Term 1</option><option ${paper.term==="Term 2"?"selected":""}>Term 2</option><option ${paper.term==="Term 3"?"selected":""}>Term 3</option><option ${paper.term==="Unit Test"?"selected":""}>Unit Test</option></select></div>
+                    <div class="field"><label>කාලය (Time Limit)</label><input id="qp_time" value="${esc(paper.timeLimit)}" onchange="updatePaperMeta('timeLimit',this.value)"/></div>
+                  </div>
+                  <div class="field" style="margin-bottom:0;">
+                    <label>උපදෙස් (Instructions)</label>
+                    <input id="qp_inst" value="${esc(paper.instructions)}" onchange="updatePaperMeta('instructions',this.value)"/>
+                  </div>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+                  <div style="font-size:14px;font-weight:700;">ප්‍රශ්න (Questions: ${(paper.questions||[]).length}) · මුළු ලකුණු: <span style="color:var(--primary-dark);">${totalMarks}</span></div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="btn btn-light" onclick="addPaperQuestion('mcq')">+ බහුවරණ (MCQ)</button>
+                    <button class="btn btn-light" onclick="addPaperQuestion('fill')">+ හිස්තැන් (Fill)</button>
+                    <button class="btn btn-light" onclick="addPaperQuestion('short')">+ කෙටි පිළිතුරු</button>
+                    <button class="btn btn-light" onclick="addPaperQuestion('essay')">+ රචනා / ව්‍යුහගත</button>
+                  </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:12px;">
+                  ${(paper.questions || []).map((q, idx) => `
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:14px;background:#fff;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                        <div style="display:flex;align-items:center;gap:8px;">
+                          <span class="grade-pill">${idx + 1}. ${esc(q.type)}</span>
+                          <label style="font-size:12px;color:var(--muted);">ලකුණු:
+                            <input type="number" min="1" max="100" value="${esc(q.marks)}" style="width:60px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:6px;" onchange="updatePaperQ('${q.id}','marks',this.value)"/>
+                          </label>
+                        </div>
+                        <button class="btn-del" onclick="removePaperQ('${q.id}')">✕ ඉවත් කරන්න</button>
+                      </div>
+                      <div class="field" style="margin-bottom:${q.type==='MCQ'?'8px':'0'};">
+                        <textarea rows="2" onchange="updatePaperQ('${q.id}','text',this.value)" placeholder="ප්‍රශ්නය මෙහි type කරන්න...">${esc(q.text)}</textarea>
+                      </div>
+                      ${q.type === "MCQ" ? `
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;">
+                          ${(q.options || ["", "", "", ""]).map((opt, oi) => `
+                            <div style="display:flex;align-items:center;gap:6px;">
+                              <span style="font-size:12px;font-weight:700;color:var(--muted);">(${oi + 1})</span>
+                              <input value="${esc(opt)}" style="flex:1;padding:6px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:13px;" onchange="updatePaperQOpt('${q.id}',${oi},this.value)" placeholder="පිළිතුර ${oi+1}"/>
+                            </div>
+                          `).join("")}
+                        </div>
+                      ` : ""}
+                    </div>
+                  `).join("")}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.createNewExamPaper = async function() {
+      if (!canUsePaperBuilder()) return;
+      if (!Array.isArray(db.examPapers)) db.examPapers = [];
+      const np = getDefaultPaperObj();
+      db.examPapers.unshift(np);
+      activePaperId = np.id;
+      saveLocal(); render(); await syncCloud(true);
+    };
+
+    window.deleteExamPaper = async function(id) {
+      if (!canUsePaperBuilder()) return;
+      if (!confirm("මෙම ප්‍රශ්න පත්‍රය මකා දමන්නද?")) return;
+      db.examPapers = (db.examPapers || []).filter(x => x.id !== id);
+      if (activePaperId === id) activePaperId = db.examPapers[0]?.id || null;
+      saveLocal(); render(); await syncCloud(true);
+    };
+
+    window.updatePaperMeta = async function(field, val) {
+      const p = (db.examPapers || []).find(x => x.id === activePaperId);
+      if (!p) return;
+      p[field] = val;
+      p.updatedAt = new Date().toISOString();
+      saveLocal(); await syncCloud(true);
+    };
+
+    window.addPaperQuestion = async function(kind) {
+      const p = (db.examPapers || []).find(x => x.id === activePaperId);
+      if (!p) return;
+      if (!Array.isArray(p.questions)) p.questions = [];
+      p.questions.push(SAMPLE_TEMPLATES[kind]());
+      p.updatedAt = new Date().toISOString();
+      saveLocal(); render(); await syncCloud(true);
+    };
+
+    window.removePaperQ = async function(qId) {
+      const p = (db.examPapers || []).find(x => x.id === activePaperId);
+      if (!p) return;
+      p.questions = (p.questions || []).filter(q => q.id !== qId);
+      p.updatedAt = new Date().toISOString();
+      saveLocal(); render(); await syncCloud(true);
+    };
+
+    window.updatePaperQ = async function(qId, field, val) {
+      const p = (db.examPapers || []).find(x => x.id === activePaperId);
+      if (!p) return;
+      const q = (p.questions || []).find(x => x.id === qId);
+      if (!q) return;
+      q[field] = field === "marks" ? (Number(val) || 0) : val;
+      p.updatedAt = new Date().toISOString();
+      saveLocal(); render(); await syncCloud(true);
+    };
+
+    window.updatePaperQOpt = async function(qId, idx, val) {
+      const p = (db.examPapers || []).find(x => x.id === activePaperId);
+      if (!p) return;
+      const q = (p.questions || []).find(x => x.id === qId);
+      if (!q) return;
+      if (!Array.isArray(q.options)) q.options = ["", "", "", ""];
+      q.options[idx] = val;
+      p.updatedAt = new Date().toISOString();
+      saveLocal(); await syncCloud(true);
+    };
+
+    window.printExamPaperPdf = function(paperId) {
+      const p = (db.examPapers || []).find(x => x.id === paperId);
+      if (!p) return;
+      const totalMarks = (p.questions || []).reduce((s, q) => s + (Number(q.marks) || 0), 0);
+      const qHtml = (p.questions || []).map((q, i) => {
+        if (q.type === "MCQ") {
+          return `
+            <div style="margin-bottom:14px;page-break-inside:avoid;">
+              <div style="font-weight:600;margin-bottom:6px;">${i + 1}. ${esc(q.text)} <span style="font-weight:400;font-size:12px;color:#475569;">(ලකුණු ${esc(q.marks)})</span></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;padding-left:20px;">
+                ${(q.options || []).map((o, oi) => `<div>(${oi + 1}) ${esc(o)}</div>`).join("")}
+              </div>
+            </div>
+          `;
+        }
+        const lines = q.type === "Short Answer"
+          ? `<div style="margin-top:8px;border-bottom:1px dotted #64748b;height:20px;"></div><div style="border-bottom:1px dotted #64748b;height:22px;"></div>`
+          : q.type === "Essay / Structured"
+            ? `<div style="margin-top:8px;border-bottom:1px dotted #64748b;height:20px;"></div><div style="border-bottom:1px dotted #64748b;height:22px;"></div><div style="border-bottom:1px dotted #64748b;height:22px;"></div><div style="border-bottom:1px dotted #64748b;height:22px;"></div>`
+            : "";
+        return `
+          <div style="margin-bottom:16px;page-break-inside:avoid;">
+            <div style="font-weight:600;">${i + 1}. ${esc(q.text)} <span style="font-weight:400;font-size:12px;color:#475569;">(ලකුණු ${esc(q.marks)})</span></div>
+            ${lines}
+          </div>
+        `;
+      }).join("");
+
+      const w = window.open("", "_blank");
+      w.document.write(`
+        <html lang="si">
+          <head>
+            <meta charset="UTF-8"/>
+            <title>${esc(p.title)} — ${esc(p.schoolName)}</title>
+            <style>
+              body { font-family: system-ui, "Noto Sans Sinhala", sans-serif; padding: 28px 34px; color: #0f172a; line-height: 1.5; }
+              .head { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 14px; }
+              .head h2 { margin: 0 0 4px; font-size: 20px; }
+              .head h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+              .meta { display: flex; justify-content: space-between; flex-wrap: wrap; font-size: 13px; margin-top: 8px; }
+              .inst { background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 12px; border-radius: 6px; font-size: 12.5px; margin-bottom: 18px; }
+              .stu-line { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 14px; }
+              @media print { body { padding: 12px 18px; } .inst { background: #fff; } }
+            </style>
+          </head>
+          <body>
+            <div class="head">
+              <h2>${esc(p.schoolName)}</h2>
+              <h3>${esc(p.title)} · ${esc(p.term)}</h3>
+              <div class="meta">
+                <span><strong>විෂය:</strong> ${esc(p.subject)}</span>
+                <span><strong>ශ්‍රේණිය:</strong> ${esc(p.grade)}</span>
+                <span><strong>කාලය:</strong> ${esc(p.timeLimit)}</span>
+                <span><strong>මුළු ලකුණු:</strong> ${totalMarks}</span>
+              </div>
+            </div>
+            <div class="stu-line">
+              <span><strong>ශිෂ්‍යයාගේ නම:</strong> ........................................................................</span>
+              <span><strong>ඇතුළත් වීමේ අංකය:</strong> ..........................</span>
+            </div>
+            ${p.instructions ? `<div class="inst"><strong>උපදෙස්:</strong> ${esc(p.instructions)}</div>` : ""}
+            ${qHtml}
+          </body>
+        </html>
+      `);
+      w.document.close();
+      w.focus();
+      w.print();
+    };
+
     function renderBackup(container, p) {
       setHead("Backup & Restore", "Backup & Restore");
       const counts = [["Students",db.students.length],["Teachers",db.teachers.length],["Classes",db.classes.length],["Subjects",db.subjects.length],["Attendance",db.attendance.length],["Examinations",db.exams.length],["Exam Results",db.results.length],["Timetable",db.timetable.length],["Progress Report Book",db.progressBook.length],["Progress Files (1-8)",db.progressFiles.length],["Staff Details",db.staffDetails.length],["School Finance",db.finance.length],["Leave & Holiday",db.leaveHoliday.length],["Academic Details",db.academicDetails.length],["School Assets",db.assets.length]];
@@ -1718,6 +2324,7 @@
               <label class="perm-lbl"><input id="pe" type="checkbox"/> Edit</label>
               <label class="perm-lbl"><input id="pd" type="checkbox"/> Delete</label>
               <label class="perm-lbl"><input id="pa" type="checkbox"/> Approve Leave</label>
+              <label class="perm-lbl"><input id="pp" type="checkbox"/> Question Papers</label>
               <label class="perm-lbl"><input id="pm" type="checkbox"/> Manage Users</label>
             </div>
             <button class="btn btn-primary" type="submit">Save User</button>
@@ -1729,11 +2336,12 @@
           <div class="table-wrap" style="margin-top:12px;">
             <table>
               <thead><tr><th>USERNAME</th><th>NAME</th><th>ROLE</th><th>PIN</th><th>PERMISSIONS</th><th>ACTIONS</th></tr></thead>
-              <tbody>${db.users.map(u=>`<tr><td><strong>${esc(u.username)}</strong></td><td>${esc(u.displayName)}</td><td>${esc(u.role)}</td><td><code>${esc(u.pin)}</code></td><td>View:${u.perms?.view?"✓":"✕"} · Edit:${u.perms?.edit?"✓":"✕"} · Delete:${u.perms?.del?"✓":"✕"} · Leave:${u.perms?.approveLeave?"✓":"✕"} · Users:${u.perms?.manageUsers?"✓":"✕"}</td><td><button class="btn-edit" onclick="editUsr('${u.id}')">Edit</button><button class="btn-del" onclick="delUsr('${u.id}')" ${(u.username==="admin"||u.username==="principal")?"disabled":""}>✕</button></td></tr>`).join("")}</tbody>
+              <tbody>${db.users.map(u=>`<tr><td><strong>${esc(u.username)}</strong></td><td>${esc(u.displayName)}</td><td>${esc(u.role)}</td><td><code>${esc(u.pin)}</code></td><td>View:${u.perms?.view?"✓":"✕"} · Edit:${u.perms?.edit?"✓":"✕"} · Delete:${u.perms?.del?"✓":"✕"} · Leave:${u.perms?.approveLeave?"✓":"✕"} · Papers:${(u.username==="admin"||u.perms?.paperBuilder)?"✓":"✕"} · Users:${u.perms?.manageUsers?"✓":"✕"}</td><td><button class="btn-edit" onclick="editUsr('${u.id}')">Edit</button><button class="btn-del" onclick="delUsr('${u.id}')" ${(u.username==="admin"||u.username==="principal")?"disabled":""}>✕</button></td></tr>`).join("")}</tbody>
             </table>
           </div>
         </div>
 
+        ${(currentUser && currentUser.username.toLowerCase() === "admin" && String(currentUser.pin) === "5287") ? `
         <div class="card" style="border-color:#fecaca;">
           <div class="card-head">
             <div>
@@ -1742,13 +2350,13 @@
             </div>
             <button class="btn-del" style="padding:10px 16px;font-size:13px;" onclick="openResetSystemModal()">🗑 Reset All Data</button>
           </div>
-        </div>
+        </div>` : ""}
       `;
     }
 
     window.openResetSystemModal = function() {
-      if (!can("manageUsers")) {
-        alert("Reset කිරීමට Manage Users අවසරය අවශ්‍යයි.");
+      if (!currentUser || currentUser.username.toLowerCase() !== "admin" || String(currentUser.pin) !== "5287") {
+        alert("Reset කිරීමට Admin (PIN 5287) හට පමණක් අවසර ඇත.");
         return;
       }
       openModal(
@@ -1771,7 +2379,7 @@
     };
 
     window.executeSystemReset = async function() {
-      if (!can("manageUsers")) return;
+      if (!currentUser || currentUser.username.toLowerCase() !== "admin" || String(currentUser.pin) !== "5287") return;
       const typed = (document.getElementById("reset_confirm_txt")?.value || "").trim();
       if (typed !== "RESET") {
         alert('තහවුරු කිරීමට "RESET" යන්න හරියටම type කරන්න.');
@@ -1788,7 +2396,7 @@
         exams: [],
         results: [],
         timetable: [],
-        progressBook: [],
+        progressBook: [], examPapers: [],
         notices: [],
         reports: [],
         progressFiles: [],
@@ -1810,8 +2418,8 @@
       alert("System data reset සම්පූර්ණයි.");
     };
 
-    window.submitUsr=async function(ev){ev.preventDefault();if(!can("manageUsers"))return;const id=document.getElementById("u_id").value;const username=document.getElementById("u_n").value.trim().toLowerCase();if(db.users.some(x=>x.username.toLowerCase()===username&&x.id!==id)){alert("Username exists.");return;}upsertArray(db.users,{id:id||("usr_"+Date.now()),username,displayName:document.getElementById("u_d").value.trim(),pin:document.getElementById("u_p").value.trim(),role:document.getElementById("u_r").value,perms:{view:document.getElementById("pv").checked,edit:document.getElementById("pe").checked,del:document.getElementById("pd").checked,approveLeave:document.getElementById("pa").checked,manageUsers:document.getElementById("pm").checked}});saveLocal();render();await syncCloud(true);};
-    window.editUsr=function(id){const u=db.users.find(x=>x.id===id);if(!u)return;document.getElementById("u_id").value=u.id;document.getElementById("u_n").value=u.username;document.getElementById("u_n").disabled=u.username==="admin"||u.username==="principal";document.getElementById("u_d").value=u.displayName;document.getElementById("u_p").value=u.pin;document.getElementById("u_r").value=u.role;document.getElementById("pv").checked=!!u.perms?.view;document.getElementById("pe").checked=!!u.perms?.edit;document.getElementById("pd").checked=!!u.perms?.del;document.getElementById("pa").checked=!!u.perms?.approveLeave;document.getElementById("pm").checked=!!u.perms?.manageUsers;};
+    window.submitUsr=async function(ev){ev.preventDefault();if(!can("manageUsers"))return;const id=document.getElementById("u_id").value;const username=document.getElementById("u_n").value.trim().toLowerCase();if(db.users.some(x=>x.username.toLowerCase()===username&&x.id!==id)){alert("Username exists.");return;}upsertArray(db.users,{id:id||("usr_"+Date.now()),username,displayName:document.getElementById("u_d").value.trim(),pin:document.getElementById("u_p").value.trim(),role:document.getElementById("u_r").value,perms:{view:document.getElementById("pv").checked,edit:document.getElementById("pe").checked,del:document.getElementById("pd").checked,approveLeave:document.getElementById("pa").checked,paperBuilder:document.getElementById("pp").checked,manageUsers:document.getElementById("pm").checked}});saveLocal();render();await syncCloud(true);};
+    window.editUsr=function(id){const u=db.users.find(x=>x.id===id);if(!u)return;document.getElementById("u_id").value=u.id;document.getElementById("u_n").value=u.username;document.getElementById("u_n").disabled=u.username==="admin"||u.username==="principal";document.getElementById("u_d").value=u.displayName;document.getElementById("u_p").value=u.pin;document.getElementById("u_r").value=u.role;document.getElementById("pv").checked=!!u.perms?.view;document.getElementById("pe").checked=!!u.perms?.edit;document.getElementById("pd").checked=!!u.perms?.del;document.getElementById("pa").checked=!!u.perms?.approveLeave;document.getElementById("pp").checked=!!(u.username==="admin"||u.perms?.paperBuilder);document.getElementById("pm").checked=!!u.perms?.manageUsers;};
     window.delUsr=async function(id){const u=db.users.find(x=>x.id===id);if(!u||u.username==="admin"||u.username==="principal")return;db.users=db.users.filter(x=>x.id!==id);saveLocal();render();await syncCloud(true);};
 
     function renderSimpleModule(container,p,key){setHead(key,key);if(!Array.isArray(db[key]))db[key]=[];container.innerHTML=`<div class="card"><div class="card-head"><div class="card-title">${esc(key)}</div><button class="btn btn-primary" onclick="openSimMod('${key}')" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="table-wrap"><table><thead><tr><th>TITLE</th><th>DETAILS</th><th>ACTIONS</th></tr></thead><tbody>${db[key].map(r=>`<tr><td>${esc(r.title)}</td><td>${esc(r.details)}</td><td><button class="btn-del" onclick="deleteItem('${key}','${r.id}')" ${p.del?"":"disabled"}>✕</button></td></tr>`).join("")}</tbody></table></div></div>`;}
