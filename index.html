@@ -1717,5 +1717,11 @@
     const saved=sessionStorage.getItem(SESSION_KEY);
     if(saved){try{const s=JSON.parse(saved);const found=db.users.find(u=>u.username.toLowerCase()===String(s.username).toLowerCase());if(found)enterApp(found);}catch(_){}}
   </script>
+
+  <script>
+  document.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+  });
+</script>
 </body>
 </html>
