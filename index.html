@@ -2086,8 +2086,12 @@
       const q = (document.getElementById("prbSearch")?.value || "").trim().toLowerCase();
       tbody.innerHTML = db.progressBook.filter(r => (prbGradeFilter==="ALL"||String(r.grade)===String(prbGradeFilter)) && (prbTermFilter==="ALL"||String(r.term)===String(prbTermFilter)) && (!q||String(r.studentName||"").toLowerCase().includes(q)||String(r.admissionNo||"").toLowerCase().includes(q))).map(r => `<tr><td><strong>${esc(r.admissionNo)}</strong></td><td>${esc(r.studentName)}</td><td><span class="grade-pill">${esc(r.grade)} ශ්‍රේණිය</span></td><td>${esc(r.year)} - ${esc(r.examName)}</td><td>${esc(r.term)}</td><td><strong>${esc(r.fullMarks)}</strong></td><td><strong>${esc(r.avgPct)}%</strong> <span style="background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:6px;font-weight:700;">${esc(r.gradeLetter)}</span></td><td>${esc(r.position||"—")}</td><td style="white-space:nowrap;"><button class="btn btn-light" style="padding:5px 9px;font-size:12px;" onclick="printPrbReport('${r.id}')">🖨 Print</button><button class="btn-edit" onclick="openPrbModal('${r.id}')" ${can("edit")?"":"disabled"}>✎</button><button class="btn-del" onclick="deleteItem('progressBook','${r.id}')" ${can("del")?"":"disabled"}>🗑</button></td></tr>`).join("");
     };
-    function computePrbStats() {
-      const nums = [...document.querySelectorAll(".prb-mark-val")].map(i => Number(i.value)).filter(v => i.value !== "" && !Number.isNaN(v));
+  function computePrbStats() {
+      const nums = [...document.querySelectorAll(".prb-mark-val")]
+        .map(el => el.value.trim())
+        .filter(val => val !== "")
+        .map(Number)
+        .filter(n => !Number.isNaN(n));
       const full = nums.reduce((a, b) => a + b, 0);
       const avg = nums.length ? (full / nums.length) : 0;
       const letter = avg >= 75 ? "A" : avg >= 65 ? "B" : avg >= 50 ? "C" : avg >= 35 ? "S" : "W";
