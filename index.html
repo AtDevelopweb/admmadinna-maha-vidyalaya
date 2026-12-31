@@ -955,6 +955,7 @@
       <button class="nav-btn" data-tab="notices" type="button"><span class="nav-ico">📢</span><span class="nav-label">Notices</span></button>
       <button class="nav-btn" data-tab="reports" type="button"><span class="nav-ico">📈</span><span class="nav-label">Reports</span></button>
       <button class="nav-btn" data-tab="fullReportSearch" type="button"><span class="nav-ico">🔎</span><span class="nav-label">Full Report Search</span></button>
+      <button class="nav-btn" data-tab="doenetsCert" type="button"><span class="nav-ico">📜</span><span class="nav-label">Doenets Certificates</span></button>
       <button class="nav-btn" data-tab="backup" type="button"><span class="nav-ico">💾</span><span class="nav-label">Backup &amp; Restore</span></button>
       <button id="navSettings" class="nav-btn" data-tab="settings" type="button"><span class="nav-ico">⚙️</span><span class="nav-label">Settings</span></button>
 
@@ -1526,6 +1527,7 @@
         progressBook: () => renderProgressBook(container, p),
         examPapers: () => renderExamPapers(container, p),
         fullReportSearch: () => renderFullReportSearch(container, p),
+        doenetsCert: () => renderDoenetsCert(container, p),
         backup: () => renderBackup(container, p),
         progressFiles: () => renderProgressFiles(container, p),
         staffDetails: () => renderStaffDetails(container, p),
@@ -3035,6 +3037,35 @@
 
     function renderAssets(container, p) { setHead("School Assets", "School Assets"); container.innerHTML = `<div class="card"><div class="card-title" style="margin-bottom:14px;">🏫 School Assets</div><form onsubmit="saveAssetRow(event)"><div class="form-grid"><div class="field"><label>Asset Name</label><input id="as_nm" required ${p.edit?"":"disabled"}/></div><div class="field"><label>Code</label><input id="as_cd" ${p.edit?"":"disabled"}/></div><div class="field"><label>Category</label><input id="as_ct" ${p.edit?"":"disabled"}/></div><div class="field"><label>Qty</label><input id="as_qt" type="number" value="1" ${p.edit?"":"disabled"}/></div><div class="field"><label>Condition</label><select id="as_cn" ${p.edit?"":"disabled"}><option>Good</option><option>Fair</option><option>Needs Repair</option></select></div></div><div class="field" style="max-width:260px;"><label>Location</label><input id="as_lc" ${p.edit?"":"disabled"}/></div><button type="submit" class="btn btn-light" style="background:#f1f5f9;margin-bottom:18px;" ${p.edit?"":"disabled"}>Save Asset</button></form><div class="table-wrap"><table><thead><tr><th>ASSET</th><th>CODE</th><th>CATEGORY</th><th>QTY</th><th>CONDITION</th><th>LOCATION</th><th>ACTION</th></tr></thead><tbody>${db.assets.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.code)}</td><td>${esc(r.category)}</td><td>${esc(r.qty)}</td><td>${esc(r.condition)}</td><td>${esc(r.location)}</td><td><button class="btn btn-light" style="padding:6px 12px;font-size:12px;" onclick="deleteItem('assets','${r.id}')" ${p.del?"":"disabled"}>Delete</button></td></tr>`).join("")}</tbody></table></div></div>`; }
     window.saveAssetRow = async function(ev) { ev.preventDefault(); if (!can("edit")) return; db.assets.push({ id:"ast_"+Date.now(), name:document.getElementById("as_nm").value.trim(), code:document.getElementById("as_cd").value.trim(), category:document.getElementById("as_ct").value.trim(), qty:document.getElementById("as_qt").value, condition:document.getElementById("as_cn").value, location:document.getElementById("as_lc").value.trim() }); saveLocal(); render(); await syncCloud(true); };
+
+    function renderDoenetsCert(container) {
+      setHead("School Office / Doenets Certificates", "Doenets Certificates");
+      const url = "https://certificate.doenets.lk/";
+      container.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">📜 විභාග දෙපාර්තමේන්තුව — Online Certificate System</div>
+              <div class="card-sub">Department of Examinations Sri Lanka · Official Certificate Portal</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a class="btn btn-primary" href="${url}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">↗ Open in New Tab</a>
+              <button class="btn btn-light" type="button" onclick="navigator.clipboard.writeText('${url}').then(()=>alert('Link copied!'))">📋 Copy Link</button>
+            </div>
+          </div>
+
+          <div style="background:linear-gradient(135deg,#f0f6ff 0%,#eff6ff 100%);border:1px solid #bfdbfe;border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:14px;align-items:flex-start;">
+            <div style="font-size:15px;font-weight:700;color:#1e3a8a;">${url}</div>
+            <p style="font-size:13.5px;color:#334155;line-height:1.6;max-width:720px;margin:0;">
+              විභාග දෙපාර්තමේන්තුවේ නිල Online Certificate සේවාව (certificate.doenets.lk) වෙත ඉක්මනින් පිවිසීමට ඉහත <strong>"Open in New Tab"</strong> බොත්තම click කරන්න. ආරක්ෂක හේතු නිසා රජයේ වෙබ් අඩවි වෙනම browser tab එකක විවෘත වේ.
+            </p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+              <a class="btn btn-green" href="${url}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;padding:11px 18px;font-size:14px;">📜 certificate.doenets.lk වෙත පිවිසෙන්න ↗</a>
+            </div>
+          </div>
+        </div>
+      `;
+    }
 
     function renderCalendar(container) {
       setHead("School Calendar", "School Calendar");
