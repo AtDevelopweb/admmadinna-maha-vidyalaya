@@ -1754,32 +1754,14 @@
 
       if (frsModule === "ALL" || frsModule === "results") {
         (db.results || []).forEach(r => {
-          const dStr = r.date || "";
-          const dateOk = (!frsFromDate && !frsToDate) ? true : (dStr ? inRange(dStr) : true);
-          if (dateOk) {
-            const parts = [
-              `<strong>Exam:</strong> ${esc(r.examName || "—")}`,
-              `<strong>Year:</strong> ${esc(r.year || "—")}`,
-              `<strong>Term:</strong> ${esc(r.term || "—")}`,
-              `<strong>Marks:</strong> ${esc(r.marks ?? "—")} (${esc(r.gradeResult || "—")})`
-            ];
-            if (r.remarks) parts.push(`<strong>Remarks:</strong> ${esc(r.remarks)}`);
-            const plainParts = [
-              `Exam: ${r.examName || "—"}`,
-              `Year: ${r.year || "—"}`,
-              `Term: ${r.term || "—"}`,
-              `Marks: ${r.marks ?? "—"} (${r.gradeResult || "—"})`,
-              r.remarks ? `Remarks: ${r.remarks}` : ""
-            ].filter(Boolean);
-            const item = {
-              date: dStr || `${r.year || "—"} · ${r.term || ""}`,
-              module: "Exam Results",
-              title: `${r.studentName || ""} (${r.admissionNo || ""}) · Grade ${r.grade || ""} · ${r.subject || ""}`,
-              detail: plainParts.join(" | "),
-              detailHtml: `<div style="display:flex;flex-wrap:wrap;gap:6px 14px;line-height:1.5;">${parts.map(p => `<span>${p}</span>`).join("")}</div>`
-            };
-            if (matchKw(`${item.date} ${item.module} ${item.title} ${item.detail}`)) rows.push(item);
-          }
+          const dateLabel = [r.year, r.term].filter(Boolean).join(" · ") || "—";
+          const item = {
+            date: dateLabel,
+            module: "Exam Results",
+            title: `${r.studentName || ""} (${r.admissionNo || ""}) · Grade ${r.grade || ""} · ${r.subject || ""}`,
+            detail: `Exam: ${r.examName || "—"}  Year: ${r.year || "—"}  Term: ${r.term || "—"}  Marks: ${r.marks ?? "—"} (${r.gradeResult || "—"})${r.remarks ? `  · ${r.remarks}` : ""}`
+          };
+          if (matchKw(`${item.date} ${item.module} ${item.title} ${item.detail}`)) rows.push(item);
         });
       }
 
@@ -1901,6 +1883,9 @@
                   <th>MODULE</th>
                   <th>RECORD / TITLE</th>
                   <th>DETAILS</th>
+                  <th style="width:48px;text-align:center;">
+                    <input type="checkbox" id="frs_select_all" title="Select All" onchange="toggleFrsSelectAll(this.checked)" style="width:16px;height:16px;cursor:pointer;" />
+                  </th>
                 </tr>
               </thead>
               <tbody id="frs_tbody"></tbody>
@@ -1912,6 +1897,33 @@
       paintFullSearchTable();
     }
 
+    let frsSelectedKeys = new Set();
+
+    function getFrsRowKey(r, idx) {
+      return `${idx}__${r.date || ""}__${r.module || ""}__${r.title || ""}`;
+    }
+
+    window.toggleFrsRow = function(key, checked) {
+      if (checked) frsSelectedKeys.add(key);
+      else frsSelectedKeys.delete(key);
+
+      const allBox = document.getElementById("frs_select_all");
+      const rows = getFilteredSearchItems();
+      if (allBox) {
+        allBox.checked = rows.length > 0 && rows.every((r, i) => frsSelectedKeys.has(getFrsRowKey(r, i)));
+      }
+    };
+
+    window.toggleFrsSelectAll = function(checked) {
+      const rows = getFilteredSearchItems();
+      rows.forEach((r, i) => {
+        const key = getFrsRowKey(r, i);
+        if (checked) frsSelectedKeys.add(key);
+        else frsSelectedKeys.delete(key);
+      });
+      paintFullSearchTable();
+    };
+
     window.paintFullSearchTable = function() {
       const tbody = document.getElementById("frs_tbody");
       if (!tbody) return;
@@ -1919,16 +1931,29 @@
       const cntEl = document.getElementById("frs_count");
       if (cntEl) cntEl.textContent = rows.length;
 
+      const allBox = document.getElementById("frs_select_all");
+      if (allBox) {
+        allBox.checked = rows.length > 0 && rows.every((r, i) => frsSelectedKeys.has(getFrsRowKey(r, i)));
+      }
+
       tbody.innerHTML = rows.length
-        ? rows.map(r => `
-            <tr>
-              <td style="white-space:nowrap;"><strong>${esc(r.date)}</strong></td>
-              <td><span class="grade-pill">${esc(r.module)}</span></td>
-              <td>${esc(r.title)}</td>
-              <td>${r.detailHtml || esc(r.detail)}</td>
-            </tr>
-          `).join("")
-        : `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px;">No records match the selected date range or filter.</td></tr>`;
+        ? rows.map((r, i) => {
+            const key = getFrsRowKey(r, i);
+            const checkedAttr = frsSelectedKeys.has(key) ? "checked" : "";
+            const safeKey = key.replace(/'/g, "\\'");
+            return `
+              <tr>
+                <td style="white-space:nowrap;"><strong>${esc(r.date)}</strong></td>
+                <td><span class="grade-pill">${esc(r.module)}</span></td>
+                <td>${esc(r.title)}</td>
+                <td>${esc(r.detail)}</td>
+                <td style="text-align:center;">
+                  <input type="checkbox" ${checkedAttr} onchange="toggleFrsRow('${safeKey}', this.checked)" style="width:16px;height:16px;cursor:pointer;" />
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px;">No records match the selected date range or filter.</td></tr>`;
     };
 
     window.clearFullSearchFilters = function() {
@@ -1936,6 +1961,7 @@
       frsToDate = "";
       frsModule = "ALL";
       frsKeyword = "";
+      frsSelectedKeys.clear();
       render();
     };
 
@@ -1996,7 +2022,13 @@
     }
 
     window.printFullSearchReport = function() {
-      const rows = getFilteredSearchItems();
+      const allRows = getFilteredSearchItems();
+      const selectedRows = allRows.filter((r, i) => frsSelectedKeys.has(getFrsRowKey(r, i)));
+      if (selectedRows.length === 0) {
+        alert("Print කිරීමට අවශ්‍ය records (checkboxes) select කරන්න.");
+        return;
+      }
+      const rows = selectedRows;
       const rangeLabel = (frsFromDate || frsToDate)
         ? `${esc(frsFromDate || "Start")} to ${esc(frsToDate || "End")}`
         : "All Dates";
@@ -2038,7 +2070,7 @@
                 <tr><th>Date</th><th>Module</th><th>Record / Title</th><th>Details</th></tr>
               </thead>
               <tbody>
-                ${rows.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.module)}</td><td>${esc(r.title)}</td><td>${r.detailHtml || esc(r.detail)}</td></tr>`).join("")}
+                ${rows.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.module)}</td><td>${esc(r.title)}</td><td>${esc(r.detail)}</td></tr>`).join("")}
               </tbody>
             </table>
             ${prbDetailBlocks ? `<h3>Detailed Progress Report Book Records</h3>${prbDetailBlocks}` : ""}
@@ -2447,6 +2479,41 @@
       })
     };
 
+    const ENGLISH_SAMPLE_TEMPLATES = {
+      mcq: () => ({
+        id: "q_" + Date.now() + "_" + Math.floor(Math.random()*999),
+        type: "MCQ",
+        marks: 1,
+        text: "Choose the correct plural form of the word 'child'.",
+        options: ["childs", "children", "childrens", "childes"],
+        correct: "2"
+      }),
+      fill: () => ({
+        id: "q_" + Date.now() + "_" + Math.floor(Math.random()*999),
+        type: "Fill in the Blanks",
+        marks: 2,
+        text: "The sun ............................ in the east every morning.",
+        options: [],
+        correct: ""
+      }),
+      short: () => ({
+        id: "q_" + Date.now() + "_" + Math.floor(Math.random()*999),
+        type: "Short Answer",
+        marks: 4,
+        text: "Write two sentences about your favorite book.",
+        options: [],
+        correct: ""
+      }),
+      essay: () => ({
+        id: "q_" + Date.now() + "_" + Math.floor(Math.random()*999),
+        type: "Essay / Structured",
+        marks: 10,
+        text: "Write a short composition of about 100 words on 'A Visit to a Botanical Garden'.",
+        options: [],
+        correct: ""
+      })
+    };
+
     function getDefaultPaperObj() {
       return {
         id: "qp_" + Date.now(),
@@ -2458,6 +2525,35 @@
         timeLimit: "පැය 1 විනාඩි 30",
         instructions: "සියලුම ප්‍රශ්නවලට පිළිතුරු සපයන්න. බහුවරණ ප්‍රශ්න සඳහා වඩාත් නිවැරදි පිළිතුර තෝරා ඉරක් අඳින්න.",
         questions: [SAMPLE_TEMPLATES.mcq(), SAMPLE_TEMPLATES.fill(), SAMPLE_TEMPLATES.short()],
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function getDefaultEnglishPaperObj() {
+      const ts = Date.now();
+      return {
+        id: "qp_en_" + ts,
+        title: "First Term Examination - English Language",
+        schoolName: "A/Dhammadinna Maha Vidyalaya",
+        grade: "6",
+        subject: "English Language",
+        term: "Term 1",
+        timeLimit: "1 Hour 30 Minutes",
+        instructions: "Answer all questions. Circle the most suitable answer for Multiple Choice Questions and write clearly.",
+        questions: [
+          { ...ENGLISH_SAMPLE_TEMPLATES.mcq(), id: "q_en_1_" + ts },
+          {
+            id: "q_en_2_" + ts,
+            type: "MCQ",
+            marks: 1,
+            text: "Select the correct preposition: 'She is good .................... drawing pictures.'",
+            options: ["in", "at", "on", "to"],
+            correct: "2"
+          },
+          { ...ENGLISH_SAMPLE_TEMPLATES.fill(), id: "q_en_3_" + ts },
+          { ...ENGLISH_SAMPLE_TEMPLATES.short(), id: "q_en_4_" + ts },
+          { ...ENGLISH_SAMPLE_TEMPLATES.essay(), id: "q_en_5_" + ts }
+        ],
         updatedAt: new Date().toISOString()
       };
     }
@@ -2502,6 +2598,7 @@
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn btn-primary" onclick="createNewExamPaper()">+ New Paper</button>
+              <button class="btn btn-light" onclick="createEnglishSamplePaper()">+ English Sample</button>
               ${paper ? `<button class="btn btn-green" onclick="printExamPaperPdf('${paper.id}')">🖨 Print / Save as PDF</button>` : ""}
             </div>
           </div>
@@ -2584,6 +2681,15 @@
       const np = getDefaultPaperObj();
       db.examPapers.unshift(np);
       activePaperId = np.id;
+      saveLocal(); render(); await syncCloud(true);
+    };
+
+    window.createEnglishSamplePaper = async function() {
+      if (!canUsePaperBuilder()) return;
+      if (!Array.isArray(db.examPapers)) db.examPapers = [];
+      const ep = getDefaultEnglishPaperObj();
+      db.examPapers.unshift(ep);
+      activePaperId = ep.id;
       saveLocal(); render(); await syncCloud(true);
     };
 
