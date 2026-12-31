@@ -815,7 +815,7 @@
       <div id="viewContainer"></div>
       <div class="print-only-sigs">
         <div class="sig-box">
-          <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+          <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
           <div class="sig-sub">Class Teacher's Signature</div>
         </div>
         <div class="sig-box">
@@ -1752,6 +1752,37 @@
         });
       }
 
+      if (frsModule === "ALL" || frsModule === "results") {
+        (db.results || []).forEach(r => {
+          const dStr = r.date || "";
+          const dateOk = (!frsFromDate && !frsToDate) ? true : (dStr ? inRange(dStr) : true);
+          if (dateOk) {
+            const parts = [
+              `<strong>Exam:</strong> ${esc(r.examName || "—")}`,
+              `<strong>Year:</strong> ${esc(r.year || "—")}`,
+              `<strong>Term:</strong> ${esc(r.term || "—")}`,
+              `<strong>Marks:</strong> ${esc(r.marks ?? "—")} (${esc(r.gradeResult || "—")})`
+            ];
+            if (r.remarks) parts.push(`<strong>Remarks:</strong> ${esc(r.remarks)}`);
+            const plainParts = [
+              `Exam: ${r.examName || "—"}`,
+              `Year: ${r.year || "—"}`,
+              `Term: ${r.term || "—"}`,
+              `Marks: ${r.marks ?? "—"} (${r.gradeResult || "—"})`,
+              r.remarks ? `Remarks: ${r.remarks}` : ""
+            ].filter(Boolean);
+            const item = {
+              date: dStr || `${r.year || "—"} · ${r.term || ""}`,
+              module: "Exam Results",
+              title: `${r.studentName || ""} (${r.admissionNo || ""}) · Grade ${r.grade || ""} · ${r.subject || ""}`,
+              detail: plainParts.join(" | "),
+              detailHtml: `<div style="display:flex;flex-wrap:wrap;gap:6px 14px;line-height:1.5;">${parts.map(p => `<span>${p}</span>`).join("")}</div>`
+            };
+            if (matchKw(`${item.date} ${item.module} ${item.title} ${item.detail}`)) rows.push(item);
+          }
+        });
+      }
+
       if (frsModule === "ALL" || frsModule === "progressFiles") {
         (db.progressFiles || []).forEach(pf => {
           if (inRange(pf.date)) {
@@ -1844,6 +1875,7 @@
                 <option value="finance" ${frsModule==="finance"?"selected":""}>School Finance</option>
                 <option value="leaveHoliday" ${frsModule==="leaveHoliday"?"selected":""}>Leave &amp; Holiday</option>
                 <option value="exams" ${frsModule==="exams"?"selected":""}>Examinations</option>
+                <option value="results" ${frsModule==="results"?"selected":""}>Exam Results</option>
                 <option value="progressFiles" ${frsModule==="progressFiles"?"selected":""}>Progress Files (1-8)</option>
                 <option value="calendar" ${frsModule==="calendar"?"selected":""}>Calendar Notes</option>
                 <option value="progressBook" ${frsModule==="progressBook"?"selected":""}>ශිෂ්‍ය ප්‍රගති වාර්තා පොත (Progress Report Book)</option>
@@ -1893,7 +1925,7 @@
               <td style="white-space:nowrap;"><strong>${esc(r.date)}</strong></td>
               <td><span class="grade-pill">${esc(r.module)}</span></td>
               <td>${esc(r.title)}</td>
-              <td>${esc(r.detail)}</td>
+              <td>${r.detailHtml || esc(r.detail)}</td>
             </tr>
           `).join("")
         : `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px;">No records match the selected date range or filter.</td></tr>`;
@@ -2006,13 +2038,13 @@
                 <tr><th>Date</th><th>Module</th><th>Record / Title</th><th>Details</th></tr>
               </thead>
               <tbody>
-                ${rows.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.module)}</td><td>${esc(r.title)}</td><td>${esc(r.detail)}</td></tr>`).join("")}
+                ${rows.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.module)}</td><td>${esc(r.title)}</td><td>${r.detailHtml || esc(r.detail)}</td></tr>`).join("")}
               </tbody>
             </table>
             ${prbDetailBlocks ? `<h3>Detailed Progress Report Book Records</h3>${prbDetailBlocks}` : ""}
             <div class="sig-section">
               <div class="sig-box">
-                <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
                 <div class="sig-sub">Class Teacher's Signature</div>
               </div>
               <div class="sig-box">
@@ -2177,7 +2209,7 @@
         </table>
         <div class="sig-section">
               <div class="sig-box">
-                <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
                 <div class="sig-sub">Class Teacher's Signature</div>
               </div>
               <div class="sig-box">
@@ -2269,7 +2301,7 @@
   .sig-sub { font-size: 11px; color: #475569; margin-top: 2px; }
 </style></head><body><h2>අ/ධම්මදින්න ම.වි. — Financial Report</h2><p>Opening Balance: Rs. ${opening.toFixed(2)} | Total Income: Rs. ${inc.toFixed(2)} | Total Expenses: Rs. ${exp.toFixed(2)} | Available Balance: Rs. ${bal.toFixed(2)}</p><div class="sig-section">
               <div class="sig-box">
-                <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
                 <div class="sig-sub">Class Teacher's Signature</div>
               </div>
               <div class="sig-box">
@@ -2363,7 +2395,7 @@
   .sig-sub { font-size: 11px; color: #475569; margin-top: 2px; }
 </style></head><body><h3>අ/ධම්මදින්න ම.වි. — Progress Report</h3><p>Admission: ${esc(r.admissionNo)} | Student: ${esc(r.studentName)} | Grade: ${esc(r.grade)} | Term: ${esc(r.term)} | Total: ${esc(r.fullMarks)} | Avg: ${esc(r.avgPct)}% (${esc(r.gradeLetter)})</p><div class="sig-section">
               <div class="sig-box">
-                <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
                 <div class="sig-sub">Class Teacher's Signature</div>
               </div>
               <div class="sig-box">
@@ -2677,7 +2709,7 @@
             ${qHtml}
             <div class="sig-section">
               <div class="sig-box">
-                <div class="sig-line">පන්තිභාර ගුරු අත්සන</div>
+                <div class="sig-line">පන්තිභාර ගුරුතුමියගේ අත්සන</div>
                 <div class="sig-sub">Class Teacher's Signature</div>
               </div>
               <div class="sig-box">
