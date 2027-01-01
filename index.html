@@ -1363,6 +1363,51 @@
       document.getElementById("syncPillText").textContent = text;
     }
 
+    function isStoragePhotoUrl(val) {
+      return typeof val === "string" && /^https?:\/\//i.test(val) && val.includes("/storage/v1/object/public/");
+    }
+
+    function mergePhotoArraysById(localArr, cloudArr) {
+      if (!Array.isArray(cloudArr)) return Array.isArray(localArr) ? localArr : [];
+      if (!Array.isArray(localArr)) return cloudArr;
+      const localMap = new Map();
+      localArr.forEach(item => { if (item && item.id) localMap.set(item.id, item); });
+      const merged = cloudArr.map(cItem => {
+        if (!cItem || !cItem.id) return cItem;
+        const lItem = localMap.get(cItem.id);
+        if (lItem) {
+          localMap.delete(cItem.id);
+          // Preserve Supabase Storage public URL if local has one and cloud doesn't
+          if (isStoragePhotoUrl(lItem.photo) && !isStoragePhotoUrl(cItem.photo)) {
+            return { ...cItem, photo: lItem.photo };
+          }
+        }
+        return cItem;
+      });
+      // Keep any local-only records that have a newly uploaded photo URL not yet in cloud
+      localMap.forEach(lItem => {
+        if (lItem && isStoragePhotoUrl(lItem.photo)) {
+          merged.push(lItem);
+        }
+      });
+      return merged;
+    }
+
+    function applyCloudMerge(cloud) {
+      const mergedStudents = mergePhotoArraysById(db.students, cloud.students);
+      const mergedStaff = mergePhotoArraysById(db.staffDetails, cloud.staffDetails);
+      const mergedPf = mergePhotoArraysById(db.progressFiles, cloud.progressFiles);
+      db = {
+        ...db,
+        ...cloud,
+        students: mergedStudents,
+        staffDetails: mergedStaff,
+        progressFiles: mergedPf,
+        fileLabels: { ...DEFAULT_FILE_NAMES, ...(cloud.fileLabels || {}) }
+      };
+      ensureDefaultAccounts();
+    }
+
     async function syncCloud(forcePush = false) {
       if (forcePush) pendingPush = true;
       if (isSyncing) return;
@@ -1370,17 +1415,32 @@
       if (pendingPush) setSyncBadge("syncing", "Saving to Supabase...");
 
       try {
+        // Always flush pending local changes BEFORE pulling stale cloud data
+        if (pendingPush) {
+          sbReady = true;
+          await sbPush();
+          pendingPush = false;
+          setSyncBadge("", "Supabase + Local Storage");
+          return;
+        }
+
         const cloud = await sbFetch();
         const cloudHasData = cloud && hasAnyLocalRecords(cloud);
         const localHasData = hasAnyLocalRecords(db);
 
         if (!sbReady) {
           if (cloudHasData) {
-            db = { ...db, ...cloud, fileLabels: { ...DEFAULT_FILE_NAMES, ...(cloud.fileLabels || {}) } };
-            ensureDefaultAccounts();
+            const hadLocalStoragePhoto =
+              (Array.isArray(db.students) && db.students.some(x => isStoragePhotoUrl(x?.photo))) ||
+              (Array.isArray(db.staffDetails) && db.staffDetails.some(x => isStoragePhotoUrl(x?.photo))) ||
+              (Array.isArray(db.progressFiles) && db.progressFiles.some(x => isStoragePhotoUrl(x?.photo)));
+            applyCloudMerge(cloud);
             saveLocal();
-            lastHash = JSON.stringify(db);
+            lastHash = JSON.stringify(cloud);
             sbReady = true;
+            if (hadLocalStoragePhoto && JSON.stringify(db) !== JSON.stringify(cloud)) {
+              await sbPush();
+            }
             setSyncBadge("", "Supabase + Local Storage");
             render();
           } else if (localHasData) {
@@ -1390,24 +1450,16 @@
           } else {
             sbReady = true;
             if (cloud) {
-              db = { ...db, ...cloud, fileLabels: { ...DEFAULT_FILE_NAMES, ...(cloud.fileLabels || {}) } };
-              ensureDefaultAccounts();
+              applyCloudMerge(cloud);
               saveLocal();
               lastHash = JSON.stringify(db);
             }
             setSyncBadge("", "Supabase + Local Storage");
           }
-        }
-
-        if (pendingPush) {
-          await sbPush();
-          pendingPush = false;
-          setSyncBadge("", "Supabase + Local Storage");
         } else if (cloud) {
           const nextHash = JSON.stringify(cloud);
           if (nextHash !== lastHash && (cloudHasData || !localHasData)) {
-            db = { ...db, ...cloud, fileLabels: { ...DEFAULT_FILE_NAMES, ...(cloud.fileLabels || {}) } };
-            ensureDefaultAccounts();
+            applyCloudMerge(cloud);
             saveLocal();
             lastHash = nextHash;
             render();
@@ -4186,7 +4238,21 @@
 
     loadLocal();
     syncCloud(false);
-    setInterval(()=>{if(currentUser&&sbReady&&!isSyncing){recordUserSession(currentUser,false);syncCloud(true);}},30000);
+    setInterval(()=>{if(currentUser&&sbReady&&!isSyncing){recordUserSession(currentUser,false);syncCloud(false);}},30000);
+    window.addEventListener("beforeunload", () => {
+      if (pendingPush) {
+        try {
+          const url = `${SB_CONFIG.url}/rest/v1/${SB_CONFIG.table}?on_conflict=id`;
+          const body = JSON.stringify([{ id: SB_CONFIG.recordId, data: db, updated_at: new Date().toISOString() }]);
+          fetch(url, { method: "POST", headers: sbHeaders(), body, keepalive: true });
+        } catch (_) {}
+      }
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden" && pendingPush) {
+        syncCloud(true);
+      }
+    });
 
     const saved=sessionStorage.getItem(SESSION_KEY);
     if(saved){try{const s=JSON.parse(saved);const found=db.users.find(u=>u.username.toLowerCase()===String(s.username).toLowerCase());if(found)enterApp(found);}catch(_){}}
