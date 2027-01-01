@@ -1038,6 +1038,18 @@
     </div>
   </div>
 
+    <div id="maintenanceOverlay" class="hidden" style="position:fixed;inset:0;z-index:99999;background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#f8fafc;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;">
+    <div style="max-width:460px;width:100%;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:36px 28px;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+      <div style="font-size:48px;margin-bottom:14px;">🛠️</div>
+      <h2 style="margin:0 0 10px;font-size:24px;font-weight:800;letter-spacing:-0.01em;">System Under Maintenance</h2>
+      <p style="margin:0 0 22px;font-size:15px;color:#cbd5e1;line-height:1.6;">system under maintain please wait</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button class="btn btn-primary" type="button" onclick="syncCloud(false).then(()=>applyMaintenanceMode())" style="padding:10px 18px;">↻ Refresh Status</button>
+        <button class="btn btn-light" type="button" onclick="logout()" style="padding:10px 18px;color:#0f172a;">Logout</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const SB_CONFIG = {
       url: "https://jnkfyljzbsojjsixmeqn.supabase.co",
@@ -1370,6 +1382,26 @@
       return !!(currentUser && String(currentUser.username || "").toLowerCase() === "admin" && String(currentUser.pin || "") === "5287");
     }
 
+    function applyMaintenanceMode() {
+      const ov = document.getElementById("maintenanceOverlay");
+      if (!ov) return;
+      const on = !!db.maintenanceMode;
+      const blocked = !!(on && currentUser && !isOwnerAdmin());
+      ov.classList.toggle("hidden", !blocked);
+    }
+
+    window.toggleMaintenanceMode = async function(nextState) {
+      if (!isOwnerAdmin()) {
+        alert("Maintenance mode ON/OFF කිරීමට Admin (PIN 5287) හට පමණක් අවසර ඇත.");
+        return;
+      }
+      db.maintenanceMode = typeof nextState === "boolean" ? nextState : !db.maintenanceMode;
+      saveLocal();
+      applyMaintenanceMode();
+      render();
+      await syncCloud(true);
+    };
+
     function ensureSessionStructs() {
       if (!db.activeSessions || typeof db.activeSessions !== "object" || Array.isArray(db.activeSessions)) db.activeSessions = {};
       if (!Array.isArray(db.loginLogs)) db.loginLogs = [];
@@ -1518,6 +1550,7 @@
       ensureDefaultAccounts();
       const fresh = db.users.find(u => u.id === currentUser.id || u.username.toLowerCase() === currentUser.username.toLowerCase());
       if (fresh) currentUser = fresh;
+      applyMaintenanceMode();
 
       const p = currentUser.perms || {};
       const permLabels = [
@@ -3816,6 +3849,19 @@
           </div>
         </div>`;
         })() : ""}
+
+        ${isOwnerAdmin() ? `
+        <div class="card" style="border-color:${db.maintenanceMode ? '#f59e0b' : '#cbd5e1'};background:${db.maintenanceMode ? '#fffbeb' : '#fff'};">
+          <div class="card-head">
+            <div>
+              <div class="card-title" style="color:${db.maintenanceMode ? '#b45309' : 'var(--text)'};">🛠️ Maintenance Mode ${db.maintenanceMode ? '<span style="font-size:12px;background:#fef3c7;color:#b45309;padding:2px 9px;border-radius:999px;margin-left:6px;font-weight:700;">ON</span>' : '<span style="font-size:12px;background:#e2e8f0;color:#475569;padding:2px 9px;border-radius:999px;margin-left:6px;font-weight:700;">OFF</span>'}</div>
+              <div class="card-sub">ON කළ විට Admin (PIN 5287) හැර අනෙකුත් සියලුම usersලාට "system under maintain please wait" ලෙස පෙන්වයි.</div>
+            </div>
+            <button class="btn ${db.maintenanceMode ? 'btn-green' : 'btn-primary'}" type="button" onclick="toggleMaintenanceMode(${!db.maintenanceMode})" style="padding:10px 18px;font-size:13px;background:${db.maintenanceMode ? '#16a34a' : '#d97706'};border-color:transparent;color:#fff;">
+              ${db.maintenanceMode ? '✓ Turn OFF Maintenance' : '⏸ Turn ON Maintenance'}
+            </button>
+          </div>
+        </div>` : ""}
 
         ${(currentUser && currentUser.username.toLowerCase() === "admin" && String(currentUser.pin) === "5287") ? `
         <div class="card" style="border-color:#fecaca;">
