@@ -1368,6 +1368,13 @@
       return typeof val === "string" && /^https?:\/\//i.test(val) && val.includes("/storage/v1/object/public/");
     }
 
+    function getItemActionTs(item) {
+      if (!item || typeof item !== "object") return 0;
+      const cand = item.actionAt || item.updatedAt || item.submittedAt || "";
+      const t = Date.parse(cand);
+      return Number.isFinite(t) ? t : 0;
+    }
+
     function mergeArrayNonDestructive(localArr, cloudArr) {
       const lList = Array.isArray(localArr) ? localArr : [];
       const cList = Array.isArray(cloudArr) ? cloudArr : [];
@@ -1384,7 +1391,14 @@
             order.push(id);
           } else {
             const prev = byId.get(id);
-            const merged = fromLocal ? { ...prev, ...item } : { ...item, ...prev };
+            const prevTs = getItemActionTs(prev);
+            const itemTs = getItemActionTs(item);
+            let merged;
+            if (prevTs && itemTs && prevTs !== itemTs) {
+              merged = prevTs > itemTs ? { ...item, ...prev } : { ...prev, ...item };
+            } else {
+              merged = fromLocal ? { ...prev, ...item } : { ...item, ...prev };
+            }
             if (isStoragePhotoUrl(prev.photo) && !isStoragePhotoUrl(item.photo)) {
               merged.photo = prev.photo;
             } else if (isStoragePhotoUrl(item.photo) && !isStoragePhotoUrl(prev.photo)) {
@@ -1495,6 +1509,7 @@
             setSyncBadge("", "Supabase + Local Storage");
           }
         } else {
+          const beforeStr = JSON.stringify(db);
           if (cloudHasData) {
             applyCloudMerge(cloud);
             saveLocal();
@@ -1506,8 +1521,8 @@
             pendingPush = false;
             setSyncBadge("", "Supabase + Local Storage");
           } else if (cloud) {
-            const nextHash = JSON.stringify(db);
-            if (nextHash !== lastHash) {
+            const nextHash = JSON.stringify(cloud);
+            if (nextHash !== lastHash || JSON.stringify(db) !== beforeStr) {
               lastHash = nextHash;
               render();
             }
@@ -1682,10 +1697,12 @@
       activeTab = tab;
       if (currentUser) {
         recordUserSession(currentUser, false);
-        syncCloud(true);
       }
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
       render();
+      if (currentUser && sbReady && !isSyncing && !pendingPush) {
+        syncCloud(false);
+      }
     }
 
     function setHead(crumb, heading) {
@@ -4348,6 +4365,8 @@
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && pendingPush && sbReady && hasAnyLocalRecords(db)) {
         syncCloud(true);
+      } else if (document.visibilityState === "visible" && currentUser && sbReady && !isSyncing && !pendingPush) {
+        syncCloud(false);
       }
     });
 
