@@ -1444,15 +1444,34 @@
       if (pendingPush) setSyncBadge("syncing", "Saving to Supabase...");
 
       try {
+        if (systemResetInProgress && pendingPush) {
+          sbReady = true;
+          await sbPush();
+          pendingPush = false;
+          systemResetInProgress = false;
+          lastHash = JSON.stringify(db);
+          setSyncBadge("", "Supabase + Local Storage");
+          return;
+        }
+
         const cloud = await sbFetch();
         const cloudHasData = cloud && hasAnyLocalRecords(cloud);
         const localHasData = hasAnyLocalRecords(db);
+
+        if (systemResetInProgress && !localHasData && cloudHasData) {
+          // Another device or stale poll saw old cloud data right after reset; keep reset state and push it once more
+          await sbPush();
+          systemResetInProgress = false;
+          lastHash = JSON.stringify(db);
+          setSyncBadge("", "Supabase + Local Storage");
+          return;
+        }
 
         if (!sbReady) {
           if (cloudHasData) {
             applyCloudMerge(cloud);
             saveLocal();
-            lastHash = JSON.stringify(cloud);
+            lastHash = JSON.stringify(db);
             sbReady = true;
             if (pendingPush && localHasData) {
               await sbPush();
@@ -1470,7 +1489,7 @@
             if (cloud) {
               applyCloudMerge(cloud);
               saveLocal();
-              lastHash = JSON.stringify(cloud);
+              lastHash = JSON.stringify(db);
             }
             setSyncBadge("", "Supabase + Local Storage");
           }
@@ -1486,7 +1505,7 @@
             pendingPush = false;
             setSyncBadge("", "Supabase + Local Storage");
           } else if (cloud) {
-            const nextHash = JSON.stringify(cloud);
+            const nextHash = JSON.stringify(db);
             if (nextHash !== lastHash) {
               lastHash = nextHash;
               render();
@@ -4028,6 +4047,8 @@
       );
     };
 
+    let systemResetInProgress = false;
+
     window.executeSystemReset = async function() {
       if (!currentUser || currentUser.username.toLowerCase() !== "admin" || String(currentUser.pin) !== "5287") return;
       const typed = (document.getElementById("reset_confirm_txt")?.value || "").trim();
@@ -4036,6 +4057,7 @@
         return;
       }
 
+      systemResetInProgress = true;
       db = {
         users: [...DEFAULT_USERS],
         students: [],
@@ -4064,6 +4086,7 @@
 
       ensureDefaultAccounts();
       saveLocal();
+      lastHash = JSON.stringify(db);
       closeModal();
       render();
       await syncCloud(true);
