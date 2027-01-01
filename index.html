@@ -299,7 +299,7 @@
     /* DASHBOARD SPECIFIC */
     .dash-kpi-row {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 14px;
       margin-bottom: 16px;
     }
@@ -939,7 +939,6 @@
       <button class="nav-btn" data-tab="calendar" type="button"><span class="nav-ico">📅</span><span class="nav-label">School Calendar</span></button>
       <button class="nav-btn" data-tab="profile" type="button"><span class="nav-ico">🔍</span><span class="nav-label">Student Profile</span></button>
       <button class="nav-btn" data-tab="students" type="button"><span class="nav-ico">🎓</span><span class="nav-label">Students</span></button>
-      <button class="nav-btn" data-tab="teachers" type="button"><span class="nav-ico">👩‍🏫</span><span class="nav-label">Teachers</span></button>
       <button class="nav-btn" data-tab="classes" type="button"><span class="nav-ico">🏫</span><span class="nav-label">Classes</span></button>
       <button class="nav-btn" data-tab="subjects" type="button"><span class="nav-ico">📚</span><span class="nav-label">Subjects</span></button>
 
@@ -1517,7 +1516,6 @@
         calendar: () => renderCalendar(container, p),
         profile: () => renderProfile(container, p),
         students: () => renderStudents(container, p),
-        teachers: () => renderTeachers(container, p),
         classes: () => renderClasses(container, p),
         subjects: () => renderSubjects(container, p),
         attendance: () => renderAttendance(container, p),
@@ -1540,6 +1538,7 @@
 
       if (map[activeTab]) map[activeTab]();
       else renderSimpleModule(container, p, activeTab);
+      applyLanguageToDom();
     }
 
     /* DASHBOARD (WORKS WITH OR WITHOUT DATA) */
@@ -1547,7 +1546,6 @@
       setHead("Dashboard", "Dashboard");
 
       const stuCount = db.students.length;
-      const tchCount = db.teachers.length;
       const empCount = db.staffDetails.length;
 
       const opening = Number(db.openingBalance) || 0;
@@ -1663,13 +1661,6 @@
             </div>
           </div>
 
-          <div class="dash-kpi-card" style="cursor:pointer;" onclick="switchTab('teachers')">
-            <div class="dash-kpi-ico">👩‍🏫</div>
-            <div>
-              <div class="dash-kpi-lbl">Total Teachers</div>
-              <div class="dash-kpi-val">${tchCount}</div>
-            </div>
-          </div>
 
           <div class="dash-kpi-card" style="cursor:pointer;" onclick="switchTab('staffDetails')">
             <div class="dash-kpi-ico">👥</div>
@@ -2574,7 +2565,7 @@
       if (!can("edit")) return;
       const r = id ? db.progressBook.find(x => x.id === id) : {};
       const subs = Array.isArray(r.subjects) && r.subjects.length ? r.subjects : [{ name:"සිංහල", marks:"" },{ name:"ගණිතය", marks:"" },{ name:"විද්‍යාව", marks:"" }];
-      openModal("නව ප්‍රගති වාර්තාවක් එක් කරන්න", "ලකුණු ඇතුළත් කළ පසු මුළු ලකුණු සහ Grade ස්වයංක්‍රීයව ගණනය වේ", `<div class="form-grid"><div class="field"><label>Admission Number *</label><input id="prb_adm" value="${esc(r.admissionNo||"")}" required/></div><div class="field"><label>ශිෂ්‍ය නම (Student Name) *</label><input id="prb_nm" value="${esc(r.studentName||"")}" required/></div><div class="field"><label>ශ්‍රේණිය (Grade 1-13) *</label><select id="prb_gr">${Array.from({length:13},(_,i)=>i+1).map(g=>`<option value="${g}" ${String(r.grade||1)===String(g)?"selected":""}>${g} ශ්‍රේණිය</option>`).join("")}</select></div><div class="field"><label>අධ්‍යයන වර්ෂය (Academic Year) *</label><input id="prb_yr" value="${esc(r.year||"2026")}"/></div><div class="field"><label>විභාගයේ නම (Exam Name) *</label><input id="prb_ex" value="${esc(r.examName||"වාර විභාගය")}"/></div><div class="field"><label>වාරය (Term) *</label><select id="prb_tr"><option ${r.term==="Term 1"?"selected":""}>Term 1</option><option ${r.term==="Term 2"?"selected":""}>Term 2</option><option ${r.term==="Term 3"?"selected":""}>Term 3</option></select></div><div class="field"><label>පන්තියේ ස්ථානය (Class Position)</label><input id="prb_pos" value="${esc(r.position||"")}"/></div><div class="field"><label>මුළු ලකුණු &amp; Grade (ස්වයංක්‍රීය)</label><div id="prbAutoBox" style="padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700;background:#f8fafc;">Full Marks: 0 | Avg: 0.0% | Grade: W</div></div></div><div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 8px;"><strong style="font-size:13px;">📚 විෂය අනුව ලකුණු (Subject-wise Marks)</strong><button type="button" class="btn btn-light" style="padding:5px 10px;font-size:12px;" onclick="addPrbSubjectRow()">+ විෂයක් එක් කරන්න</button></div><div id="prbSubjectsList"></div>`, `<button class="btn btn-light" onclick="closeModal()">අවලංගු කරන්න</button><button class="btn btn-primary" onclick="savePrbModal('${id||""}')">දත්ත Save කරන්න</button>`);
+      openModal("නව ප්‍රගති වාර්තාවක් එක් කරන්න", "ලකුණු ඇතුළත් කළ පසු මුළු ලකුණු සහ Grade ස්වයංක්‍රීයව ගණනය වේ", `<div class="form-grid"><div class="field"><label>Admission Number *</label><input id="prb_adm" value="${esc(r.admissionNo||"")}" oninput="autoFillStudentByAdm(this.value, 'prb_nm', 'prb_gr', null)" required/></div><div class="field"><label>ශිෂ්‍ය නම (Student Name) *</label><input id="prb_nm" value="${esc(r.studentName||"")}" required/></div><div class="field"><label>ශ්‍රේණිය (Grade 1-13) *</label><select id="prb_gr">${Array.from({length:13},(_,i)=>i+1).map(g=>`<option value="${g}" ${String(r.grade||1)===String(g)?"selected":""}>${g} ශ්‍රේණිය</option>`).join("")}</select></div><div class="field"><label>අධ්‍යයන වර්ෂය (Academic Year) *</label><input id="prb_yr" value="${esc(r.year||"2026")}"/></div><div class="field"><label>විභාගයේ නම (Exam Name) *</label><input id="prb_ex" value="${esc(r.examName||"වාර විභාගය")}"/></div><div class="field"><label>වාරය (Term) *</label><select id="prb_tr"><option ${r.term==="Term 1"?"selected":""}>Term 1</option><option ${r.term==="Term 2"?"selected":""}>Term 2</option><option ${r.term==="Term 3"?"selected":""}>Term 3</option></select></div><div class="field"><label>පන්තියේ ස්ථානය (Class Position)</label><input id="prb_pos" value="${esc(r.position||"")}"/></div><div class="field"><label>මුළු ලකුණු &amp; Grade (ස්වයංක්‍රීය)</label><div id="prbAutoBox" style="padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700;background:#f8fafc;">Full Marks: 0 | Avg: 0.0% | Grade: W</div></div></div><div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 8px;"><strong style="font-size:13px;">📚 විෂය අනුව ලකුණු (Subject-wise Marks)</strong><button type="button" class="btn btn-light" style="padding:5px 10px;font-size:12px;" onclick="addPrbSubjectRow()">+ විෂයක් එක් කරන්න</button></div><div id="prbSubjectsList"></div>`, `<button class="btn btn-light" onclick="closeModal()">අවලංගු කරන්න</button><button class="btn btn-primary" onclick="savePrbModal('${id||""}')">දත්ත Save කරන්න</button>`);
       subs.forEach(s => addPrbSubjectRow(s.name, s.marks));
     };
     window.savePrbModal = async function(id) {
@@ -3181,7 +3172,7 @@
     function renderAttendance(container,p){setHead("Attendance","Attendance");const filtered=db.students.filter(s=>(attGradeFilter==="ALL"||String(s.grade)===String(attGradeFilter))&&(attClassFilter==="ALL"||String(s.classSection)===String(attClassFilter)));const getSt=(s)=>db.attendance.find(a=>a.date===attDate&&String(a.admissionNo)===String(s.admissionNo))?.status||"Present";const cnt={Present:0,Absent:0,Late:0,Leave:0};filtered.forEach(s=>{cnt[getSt(s)]++;});container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">☑️ Class Attendance Sheet</div><div class="card-sub">Select date, grade &amp; registered class, then tick Present / Absent / Late / Leave.</div></div><button class="btn btn-light" onclick="openSingleAtt()" ${p.edit?"":"disabled"}>+ Single Record</button></div><div class="filter-panel"><div class="field" style="margin:0;"><label>Date</label><input type="date" value="${esc(attDate)}" onchange="attDate=this.value;render()"/></div><div class="field" style="margin:0;"><label>Grade (1–13)</label><select onchange="attGradeFilter=this.value;render()"><option value="ALL">All Grades</option>${Array.from({length:13},(_,i)=>i+1).map(g=>`<option value="${g}" ${String(attGradeFilter)===String(g)?"selected":""}>Grade ${g}</option>`).join("")}</select></div><div class="field" style="margin:0;"><label>Class / Section</label><select onchange="attClassFilter=this.value;render()"><option value="ALL">All Classes</option>${[...new Set(db.students.map(s=>s.classSection).filter(Boolean))].map(c=>`<option value="${esc(c)}" ${attClassFilter===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div><button class="btn btn-primary" onclick="render()">Load Students</button></div><div class="att-summary"><div class="chip-row"><span class="stat-chip" style="background:#f1f5f9;">Total: ${filtered.length}</span><span class="stat-chip" style="background:#dcfce7;color:#15803d;">✓ Present: ${cnt.Present}</span><span class="stat-chip" style="background:#fee2e2;color:#b91c1c;">✕ Absent: ${cnt.Absent}</span><span class="stat-chip" style="background:#fef3c7;color:#b45309;">↺ Late: ${cnt.Late}</span><span class="stat-chip" style="background:#dbeafe;color:#1d4ed8;">i Leave: ${cnt.Leave}</span></div><div class="chip-row"><button class="btn btn-light" onclick="bulkAtt('Present')" ${p.edit?"":"disabled"}>✓ All Present</button><button class="btn btn-light" style="background:#fef2f2;color:#b91c1c;" onclick="bulkAtt('Absent')" ${p.edit?"":"disabled"}>✕ All Absent</button></div></div><div class="table-wrap"><table><thead><tr><th>#</th><th>ADMISSION NO.</th><th>STUDENT NAME</th><th>GRADE / CLASS</th><th>MARK ATTENDANCE</th><th>REMARKS</th></tr></thead><tbody>${filtered.map((s,i)=>{const st=getSt(s);return`<tr><td>${i+1}</td><td><strong>${esc(s.admissionNo)}</strong></td><td>${esc(s.fullName)}</td><td><span class="grade-pill">${esc(s.grade)} ${esc(s.classSection)}</span></td><td>${["Present","Absent","Late","Leave"].map(o=>`<button class="att-btn ${st===o?"active-"+o.toLowerCase():""}" onclick="markOneAtt('${esc(s.admissionNo)}','${esc(s.fullName)}','${esc(s.grade)}','${esc(s.classSection)}','${o}')" ${p.edit?"":"disabled"}>${o}</button>`).join("")}</td><td><input placeholder="Optional note" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;"/></td></tr>`;}).join("")}</tbody></table></div></div>`;}
     window.markOneAtt=async function(adm,nm,gr,cl,st){if(!can("edit"))return;const idx=db.attendance.findIndex(a=>a.date===attDate&&String(a.admissionNo)===String(adm));const row={id:idx!==-1?db.attendance[idx].id:("att_"+Date.now()+"_"+adm),date:attDate,admissionNo:adm,studentName:nm,grade:gr,classSection:cl,status:st};if(idx!==-1)db.attendance[idx]=row;else db.attendance.push(row);saveLocal();render();await syncCloud(true);};
     window.bulkAtt=async function(st){if(!can("edit"))return;db.students.forEach(s=>{const idx=db.attendance.findIndex(a=>a.date===attDate&&String(a.admissionNo)===String(s.admissionNo));const row={id:idx!==-1?db.attendance[idx].id:("att_"+Date.now()+"_"+s.admissionNo),date:attDate,admissionNo:s.admissionNo,studentName:s.fullName,grade:s.grade,classSection:s.classSection,status:st};if(idx!==-1)db.attendance[idx]=row;else db.attendance.push(row);});saveLocal();render();await syncCloud(true);};
-    window.openSingleAtt=function(){if(!can("edit"))return;openModal("Add Attendance","Fill in the fields below and click Save record",`<div class="form-grid"><div class="field"><label>Date *</label><input id="a_d" type="date" value="${esc(attDate)}" required/></div><div class="field"><label>Student admission no. *</label><input id="a_a" required/></div><div class="field"><label>Student name</label><input id="a_n"/></div><div class="field"><label>Grade</label><input id="a_g"/></div><div class="field"><label>Class</label><input id="a_c"/></div><div class="field"><label>Status</label><select id="a_s"><option>Present</option><option>Absent</option><option>Late</option><option>Leave</option></select></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveSingleAtt()">Save record</button>`);};
+    window.openSingleAtt=function(){if(!can("edit"))return;openModal("Add Attendance","Fill in the fields below and click Save record",`<div class="form-grid"><div class="field"><label>Date *</label><input id="a_d" type="date" value="${esc(attDate)}" required/></div><div class="field"><label>Student admission no. *</label><input id="a_a" oninput="autoFillStudentByAdm(this.value, 'a_n', 'a_g', 'a_c')" required/></div><div class="field"><label>Student name</label><input id="a_n"/></div><div class="field"><label>Grade</label><input id="a_g"/></div><div class="field"><label>Class</label><input id="a_c"/></div><div class="field"><label>Status</label><select id="a_s"><option>Present</option><option>Absent</option><option>Late</option><option>Leave</option></select></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveSingleAtt()">Save record</button>`);};
     window.saveSingleAtt=async function(){if(!can("edit"))return;db.attendance.push({id:"att_"+Date.now(),date:document.getElementById("a_d").value,admissionNo:document.getElementById("a_a").value.trim(),studentName:document.getElementById("a_n").value.trim(),grade:document.getElementById("a_g").value.trim(),classSection:document.getElementById("a_c").value.trim(),status:document.getElementById("a_s").value});saveLocal();closeModal();render();await syncCloud(true);};
 
     function renderExams(container,p){setHead("Examinations","Examinations");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">📝 Examinations</div><div class="card-sub">Create, search, update and manage records</div></div><button class="btn btn-primary" onclick="openExMod()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="ex_q" class="search-box" placeholder="Search records..." oninput="paintEx()"/><button class="btn btn-light" onclick="exportCsv('exams')">↓ CSV</button></div><div class="table-wrap"><table><thead><tr><th>EXAM NAME</th><th>YEAR</th><th>TERM</th><th>GRADE</th><th>START DATE</th><th>END DATE</th><th>NOTES</th><th>ACTIONS</th></tr></thead><tbody id="ex_tb"></tbody></table></div></div>`;paintEx();}
@@ -3191,7 +3182,7 @@
 
     function renderResults(container,p){setHead("Exam Results","Exam Results");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">📊 Exam Results</div><div class="card-sub">Create, search, update and manage records</div></div><div style="display:flex;gap:8px;"><button class="btn btn-green" onclick="openResMod(null,true)" ${p.edit?"":"disabled"}>+ Add All Subjects</button><button class="btn btn-primary" onclick="openResMod(null,false)" ${p.edit?"":"disabled"}>+ Add new</button></div></div><div class="toolbar"><input id="rs_q" class="search-box" placeholder="Search records..." oninput="paintRes()"/><button class="btn btn-light" onclick="exportCsv('results')">↓ CSV</button></div><div class="table-wrap"><table><thead><tr><th>EXAM NAME</th><th>YEAR</th><th>TERM</th><th>STUDENT ADMISSION NO.</th><th>STUDENT NAME</th><th>GRADE</th><th>SUBJECT</th><th>MARKS (0–100)</th><th>GRADE / RESULT</th><th>REMARKS</th><th>ACTIONS</th></tr></thead><tbody id="rs_tb"></tbody></table></div></div>`;paintRes();}
     window.paintRes=function(){const tb=document.getElementById("rs_tb");if(!tb)return;const q=(document.getElementById("rs_q")?.value||"").trim().toLowerCase();tb.innerHTML=db.results.filter(r=>!q||JSON.stringify(r).toLowerCase().includes(q)).map(r=>`<tr><td>${esc(r.examName)}</td><td>${esc(r.year)}</td><td>${esc(r.term)}</td><td>${esc(r.admissionNo)}</td><td>${esc(r.studentName)}</td><td>${esc(r.grade)}</td><td>${esc(r.subject)}</td><td>${esc(r.marks)}</td><td><strong>${esc(r.gradeResult)}</strong></td><td>${esc(r.remarks||"—")}</td><td><button class="btn-edit" onclick="openResMod('${r.id}',false)" ${can("edit")?"":"disabled"}>Edit</button><button class="btn-del" onclick="deleteItem('results','${r.id}')" ${can("del")?"":"disabled"}>✕</button></td></tr>`).join("");};
-    window.openResMod=function(id,allSub){if(!can("edit"))return;const r=id?db.results.find(x=>x.id===id):{};openModal(allSub?"Add All Subjects":"Add Exam Result","",`<div class="form-grid"><div class="field"><label>Exam Name *</label><input id="r_e" value="${esc(r.examName||"")}" required/></div><div class="field"><label>Year</label><input id="r_y" value="${esc(r.year||"2026")}"/></div><div class="field"><label>Term</label><input id="r_t" value="${esc(r.term||"Term 1")}"/></div><div class="field"><label>Student Admission No. *</label><input id="r_a" value="${esc(r.admissionNo||"")}" required/></div><div class="field"><label>Student Name</label><input id="r_n" value="${esc(r.studentName||"")}"/></div><div class="field"><label>Grade</label><input id="r_g" value="${esc(r.grade||"")}"/></div>${allSub?`<div class="field" style="grid-column:1/-1;"><label>Subjects (Sinhala:85, Maths:75)</label><input id="r_m"/></div>`:`<div class="field"><label>Subject *</label><input id="r_s" value="${esc(r.subject||"")}" required/></div><div class="field"><label>Marks (0–100) *</label><input id="r_k" type="number" value="${esc(r.marks||"")}" required/></div>`}<div class="field" style="grid-column:1/-1;"><label>Remarks</label><input id="r_rm" value="${esc(r.remarks||"")}"/></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveResMod('${id||""}',${allSub})">Save record</button>`);};
+    window.openResMod=function(id,allSub){if(!can("edit"))return;const r=id?db.results.find(x=>x.id===id):{};openModal(allSub?"Add All Subjects":"Add Exam Result","",`<div class="form-grid"><div class="field"><label>Exam Name *</label><input id="r_e" value="${esc(r.examName||"")}" required/></div><div class="field"><label>Year</label><input id="r_y" value="${esc(r.year||"2026")}"/></div><div class="field"><label>Term</label><input id="r_t" value="${esc(r.term||"Term 1")}"/></div><div class="field"><label>Student Admission No. *</label><input id="r_a" value="${esc(r.admissionNo||"")}" oninput="autoFillStudentByAdm(this.value, 'r_n', 'r_g', null)" required/></div><div class="field"><label>Student Name</label><input id="r_n" value="${esc(r.studentName||"")}"/></div><div class="field"><label>Grade</label><input id="r_g" value="${esc(r.grade||"")}"/></div>${allSub?`<div class="field" style="grid-column:1/-1;"><label>Subjects (Sinhala:85, Maths:75)</label><input id="r_m"/></div>`:`<div class="field"><label>Subject *</label><input id="r_s" value="${esc(r.subject||"")}" required/></div><div class="field"><label>Marks (0–100) *</label><input id="r_k" type="number" value="${esc(r.marks||"")}" required/></div>`}<div class="field" style="grid-column:1/-1;"><label>Remarks</label><input id="r_rm" value="${esc(r.remarks||"")}"/></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveResMod('${id||""}',${allSub})">Save record</button>`);};
     window.saveResMod=async function(id,allSub){if(!can("edit"))return;const base={examName:document.getElementById("r_e").value.trim(),year:document.getElementById("r_y").value.trim(),term:document.getElementById("r_t").value.trim(),admissionNo:document.getElementById("r_a").value.trim(),studentName:document.getElementById("r_n").value.trim(),grade:document.getElementById("r_g").value.trim(),remarks:document.getElementById("r_rm").value.trim()};const gFn=(mk)=>mk>=75?"A":mk>=65?"B":mk>=50?"C":mk>=35?"S":"W";if(allSub){document.getElementById("r_m").value.split(",").forEach((p,i)=>{const[s,m]=p.split(":").map(x=>(x||"").trim());if(s&&m!=="")db.results.push({id:"res_"+Date.now()+"_"+i,...base,subject:s,marks:Number(m),gradeResult:gFn(Number(m))});});}else{const mk=Number(document.getElementById("r_k").value);upsertArray(db.results,{id:id||("res_"+Date.now()),...base,subject:document.getElementById("r_s").value.trim(),marks:mk,gradeResult:gFn(mk)});}saveLocal();closeModal();render();await syncCloud(true);};
 
    function renderSettings(container) {
@@ -3369,6 +3360,27 @@
     window.openSimMod=function(key){if(!can("edit"))return;openModal(key,"",`<div class="field"><label>Title</label><input id="sm_t" required/></div><div class="field"><label>Details</label><input id="sm_d"/></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveSimMod('${key}')">Save record</button>`);};
     window.saveSimMod=async function(key){if(!can("edit"))return;db[key].push({id:key+"_"+Date.now(),title:document.getElementById("sm_t").value.trim(),details:document.getElementById("sm_d").value.trim()});saveLocal();closeModal();render();await syncCloud(true);};
 
+
+    window.autoFillStudentByAdm = function(admNo, nameElId, gradeElId, classElId) {
+      const adm = String(admNo || "").trim().toLowerCase();
+      if (!adm) return;
+      const stu = (db.students || []).find(s => String(s.admissionNo || "").trim().toLowerCase() === adm);
+      if (!stu) return;
+
+      if (nameElId) {
+        const el = document.getElementById(nameElId);
+        if (el) el.value = stu.fullName || "";
+      }
+      if (gradeElId) {
+        const el = document.getElementById(gradeElId);
+        if (el) el.value = stu.grade || "";
+      }
+      if (classElId) {
+        const el = document.getElementById(classElId);
+        if (el) el.value = stu.classSection || "";
+      }
+    };
+
     function upsertArray(arr,obj){const i=arr.findIndex(x=>x.id===obj.id);if(i!==-1)arr[i]=obj;else arr.push(obj);}
     window.deleteItem=async function(key,id){if(!can("del"))return;db[key]=(db[key]||[]).filter(x=>x.id!==id);saveLocal();render();await syncCloud(true);};
 
@@ -3387,11 +3399,108 @@
     });
 
     document.getElementById("logoutBtn").addEventListener("click",logout);
+    document.getElementById("langBtn").addEventListener("click",toggleUiLanguage);
     document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 
     document.addEventListener("contextmenu", function (e) {
       e.preventDefault();
     });
+
+
+    let uiLang = localStorage.getItem("dhammadinna_ui_lang") || "en";
+
+    const UI_TEXT_MAP = {
+      "Dashboard": "උපකරණ පුවරුව",
+      "School Calendar": "පාසල් දින දර්ශනය",
+      "Student Profile": "ශිෂ්‍ය පැතිකඩ",
+      "Students": "ශිෂ්‍යයන්",
+      "Classes": "පන්ති",
+      "Subjects": "විෂයයන්",
+      "Attendance": "පැමිණීම",
+      "Examinations": "විභාග",
+      "Exam Results": "විභාග ප්‍රතිඵල",
+      "Timetable": "කාලසටහන",
+      "Progress Report Book": "ප්‍රගති වාර්තා පොත",
+      "Question Papers": "ප්‍රශ්න පත්‍ර",
+      "Notices": "දැන්වීම්",
+      "Reports": "වාර්තා",
+      "Full Report Search": "සම්පූර්ණ වාර්තා සෙවීම",
+      "Doenets Certificates": "Doenets සහතික",
+      "Backup & Restore": "උපස්ථ සහ ප්‍රතිසාධනය",
+      "Settings": "සැකසුම්",
+      "Progress Files (1-8)": "ප්‍රගති ගොනු (1-8)",
+      "Staff Details": "කාර්ය මණ්ඩල විස්තර",
+      "School Finance": "පාසල් මුදල්",
+      "Leave & Holiday": "නිවාඩු සහ නිවාඩු දින",
+      "Academic Details": "අධ්‍යයන විස්තර",
+      "School Assets": "පාසල් වත්කම්",
+      "Total Students": "මුළු ශිෂ්‍යයන්",
+      "Total Staff": "මුළු කාර්ය මණ්ඩලය",
+      "Available Balance": "පවතින ශේෂය",
+      "Total Students by Gender": "ස්ත්‍රී පුරුෂ භාවය අනුව ශිෂ්‍යයන්",
+      "Notice Board": "දැන්වීම් පුවරුව",
+      "Event calendar": "සිදුවීම් දින දර්ශනය",
+      "Logout": "ඉවත් වන්න",
+      "Main Menu": "ප්‍රධාන මෙනුව",
+      "Academic": "අධ්‍යයන",
+      "School Office": "පාසල් කාර්යාලය",
+      "Extra Modules": "අතිරේක අංශ",
+      "Print This Tab": "මෙම පිටුව මුද්‍රණය කරන්න",
+      "+ Add new": "+ අලුතින් එක් කරන්න",
+      "Save record": "වාර්තාව සුරකින්න",
+      "Cancel": "අවලංගු කරන්න",
+      "Edit": "සංස්කරණය"
+    };
+
+    const REVERSE_UI_MAP = Object.fromEntries(
+      Object.entries(UI_TEXT_MAP).map(([en, si]) => [si.trim(), en])
+    );
+
+    function applyLanguageToDom() {
+      const btn = document.getElementById("langBtn");
+      if (!btn) return;
+      btn.textContent = uiLang === "si" ? "English" : "සිංහල";
+
+      const root = document.getElementById("appView");
+      if (!root) return;
+
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          const parent = node.parentElement;
+          if (!parent) return NodeFilter.FILTER_REJECT;
+          const tag = parent.tagName;
+          if (tag === "SCRIPT" || tag === "STYLE" || tag === "INPUT" || tag === "TEXTAREA" || tag === "OPTION") {
+            return NodeFilter.FILTER_REJECT;
+          }
+          if (parent.id === "langBtn") return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+
+      nodes.forEach(n => {
+        const raw = n.nodeValue;
+        const trimmed = raw.trim();
+        if (uiLang === "si") {
+          if (UI_TEXT_MAP[trimmed]) {
+            n.nodeValue = raw.replace(trimmed, UI_TEXT_MAP[trimmed]);
+          }
+        } else {
+          if (REVERSE_UI_MAP[trimmed]) {
+            n.nodeValue = raw.replace(trimmed, REVERSE_UI_MAP[trimmed]);
+          }
+        }
+      });
+    }
+
+    function toggleUiLanguage() {
+      uiLang = uiLang === "si" ? "en" : "si";
+      localStorage.setItem("dhammadinna_ui_lang", uiLang);
+      applyLanguageToDom();
+    }
 
     loadLocal();
     syncCloud(false);
