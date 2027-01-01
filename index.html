@@ -1058,6 +1058,54 @@
       recordId: "dhammadinna_mv_school_sync_v30"
     };
 
+    const SB_STORAGE_BUCKET = "school-photos";
+
+    function dataUrlToBlob(dataUrl) {
+      const parts = dataUrl.split(",");
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      const binary = atob(parts[1]);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+      return new Blob([bytes], { type: mime });
+    }
+
+    async function uploadPhotoToSupabaseStorage(photoValue, folder = "students", filePrefix = "img") {
+      if (!photoValue) return "";
+      if (/^https?:\/\//i.test(photoValue)) return photoValue;
+      if (!photoValue.startsWith("data:")) return photoValue;
+
+      try {
+        const blob = dataUrlToBlob(photoValue);
+        const safePrefix = String(filePrefix || "img").replace(/[^a-zA-Z0-9_-]/g, "_");
+        const filePath = `${folder}/${safePrefix}_${Date.now()}_${Math.floor(Math.random() * 1000)}.jpg`;
+        const uploadUrl = `${SB_CONFIG.url}/storage/v1/object/${encodeURIComponent(SB_STORAGE_BUCKET)}/${filePath}`;
+
+        const res = await fetch(uploadUrl, {
+          method: "POST",
+          headers: {
+            "apikey": SB_CONFIG.key,
+            "Authorization": `Bearer ${SB_CONFIG.key}`,
+            "Content-Type": blob.type || "image/jpeg",
+            "x-upsert": "true"
+          },
+          body: blob
+        });
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => "");
+          console.warn(`Supabase Storage upload failed (${res.status}):`, errText);
+          return photoValue; // fallback to base64 if bucket/policy not ready
+        }
+
+        return `${SB_CONFIG.url}/storage/v1/object/public/${SB_STORAGE_BUCKET}/${filePath}`;
+      } catch (err) {
+        console.warn("Supabase Storage upload error:", err);
+        return photoValue; // fallback to base64 if offline
+      }
+    }
+
     const STORAGE_KEY = "dhammadinna_erp_v3";
     const SESSION_KEY = "dhammadinna_erp_session_v3";
 
@@ -3247,7 +3295,7 @@
         pfPhotoBase64 = "";
       }
     };
-    window.saveProgressFile = async function(ev) { ev.preventDefault(); if (!can("edit")) return; db.progressFiles.push({ id:"pf_"+Date.now(), fileNo:Number(document.getElementById("pf_file").value), title:document.getElementById("pf_title").value.trim(), date:document.getElementById("pf_date").value, status:document.getElementById("pf_status").value, responsible:document.getElementById("pf_resp").value.trim(), photo:pfPhotoBase64, details:document.getElementById("pf_details").value.trim() }); pfPhotoBase64=""; saveLocal(); render(); await syncCloud(true); };
+    window.saveProgressFile = async function(ev) { ev.preventDefault(); if (!can("edit")) return; db.progressFiles.push({ id:"pf_"+Date.now(), fileNo:Number(document.getElementById("pf_file").value), title:document.getElementById("pf_title").value.trim(), date:document.getElementById("pf_date").value, status:document.getElementById("pf_status").value, responsible:document.getElementById("pf_resp").value.trim(), photo:await uploadPhotoToSupabaseStorage(pfPhotoBase64,"progress-files","pf"), details:document.getElementById("pf_details").value.trim() }); pfPhotoBase64=""; saveLocal(); render(); await syncCloud(true); };
     window.openRenameFilesModal = function() { if (!can("edit")) return; openModal("Rename Files (1-8)", "Customize file names", `${Array.from({length:8},(_,i)=>i+1).map(n=>`<div class="field"><label>File ${n}</label><input id="rn_${n}" value="${esc(db.fileLabels[n])}"/></div>`).join("")}`, `<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveRenameFiles()">Save Names</button>`); };
     window.saveRenameFiles = async function() { if (!can("edit")) return; for (let n=1;n<=8;n++){const v=document.getElementById("rn_"+n).value.trim();if(v)db.fileLabels[n]=v;} saveLocal(); closeModal(); render(); await syncCloud(true); };
 
@@ -3350,7 +3398,7 @@
       setTimeout(() => w.print(), 250);
     };
 
-    window.saveStaffRow = async function(ev) { ev.preventDefault(); if (!can("edit")) return; const photo=await readPersonPhoto("stf_photo",""); db.staffDetails.push({ id:"stf_"+Date.now(), photo, name:document.getElementById("stf_nm").value.trim(), nic:document.getElementById("stf_nic").value.trim(), designation:document.getElementById("stf_des").value.trim(), subjectRole:document.getElementById("stf_sub").value.trim(), phone:document.getElementById("stf_ph").value.trim(), status:document.getElementById("stf_st").value }); saveLocal(); render(); await syncCloud(true); };
+    window.saveStaffRow = async function(ev) { ev.preventDefault(); if (!can("edit")) return; const rawPhoto=await readPersonPhoto("stf_photo","");const nicVal=(document.getElementById("stf_nic")?.value||"").trim();const photo=await uploadPhotoToSupabaseStorage(rawPhoto,"staff",nicVal||"stf"); db.staffDetails.push({ id:"stf_"+Date.now(), photo, name:document.getElementById("stf_nm").value.trim(), nic:document.getElementById("stf_nic").value.trim(), designation:document.getElementById("stf_des").value.trim(), subjectRole:document.getElementById("stf_sub").value.trim(), phone:document.getElementById("stf_ph").value.trim(), status:document.getElementById("stf_st").value }); saveLocal(); render(); await syncCloud(true); };
 
     function renderAcademicDetails(container, p) { setHead("Academic Details", "Academic Details"); container.innerHTML = `<div class="card"><div class="card-title" style="margin-bottom:14px;">📘 Academic Details</div><form onsubmit="saveAcademicRow(event)"><div class="form-grid"><div class="field"><label>Year</label><input id="ac_yr" ${p.edit?"":"disabled"}/></div><div class="field"><label>Term / Exam</label><input id="ac_tr" ${p.edit?"":"disabled"}/></div><div class="field"><label>Grade</label><input id="ac_gr" ${p.edit?"":"disabled"}/></div><div class="field"><label>Subject</label><input id="ac_sb" ${p.edit?"":"disabled"}/></div><div class="field"><label>Pass % / Avg</label><input id="ac_av" ${p.edit?"":"disabled"}/></div></div><div class="field" style="max-width:260px;"><label>Notes</label><input id="ac_nt" ${p.edit?"":"disabled"}/></div><button type="submit" class="btn btn-light" style="background:#f1f5f9;margin-bottom:18px;" ${p.edit?"":"disabled"}>Save Academic Record</button></form><div class="table-wrap"><table><thead><tr><th>YEAR</th><th>TERM/EXAM</th><th>GRADE</th><th>SUBJECT</th><th>PASS%/AVG</th><th>NOTES</th><th>ACTION</th></tr></thead><tbody>${db.academicDetails.map(r=>`<tr><td>${esc(r.year)}</td><td>${esc(r.termExam)}</td><td>${esc(r.grade)}</td><td>${esc(r.subject)}</td><td>${esc(r.passAvg)}</td><td>${esc(r.notes)}</td><td><button class="btn btn-light" style="padding:6px 12px;font-size:12px;" onclick="deleteItem('academicDetails','${r.id}')" ${p.del?"":"disabled"}>Delete</button></td></tr>`).join("")}</tbody></table></div></div>`; }
     window.saveAcademicRow = async function(ev) { ev.preventDefault(); if (!can("edit")) return; db.academicDetails.push({ id:"acd_"+Date.now(), year:document.getElementById("ac_yr").value.trim(), termExam:document.getElementById("ac_tr").value.trim(), grade:document.getElementById("ac_gr").value.trim(), subject:document.getElementById("ac_sb").value.trim(), passAvg:document.getElementById("ac_av").value.trim(), notes:document.getElementById("ac_nt").value.trim() }); saveLocal(); render(); await syncCloud(true); };
@@ -3730,7 +3778,7 @@
     function renderStudents(container,p){setHead("Students","Students");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">🎓 Student Profiles</div><div class="card-sub">Student photos and details in profile cards</div></div><button class="btn btn-primary" onclick="openStuMod()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="st_q" class="people-search" placeholder="Search name, admission no, grade..." oninput="paintStu()"/><button class="btn btn-light" onclick="exportPdf('students')">↓ PDF</button></div><div id="st_cards" class="people-grid"></div></div>`;paintStu();}
     window.paintStu=function(){const box=document.getElementById("st_cards");if(!box)return;const q=(document.getElementById("st_q")?.value||"").trim().toLowerCase();const rows=db.students.filter(s=>!q||JSON.stringify(s).toLowerCase().includes(q));box.innerHTML=rows.map(s=>`<div class="person-card"><div class="person-cover"></div><div class="person-body">${s.photo?`<img class="person-photo" src="${s.photo}" alt="Student photo"/>`:`<div class="person-photo" style="display:grid;place-items:center;font-size:30px;">🎓</div>`}<div class="person-name">${esc(s.fullName)}</div><div class="person-meta">Admission: ${esc(s.admissionNo||"—")}<br/>Grade ${esc(s.grade||"—")} · ${esc(s.classSection||"—")}<br/>${esc(s.parentPhone||"")}</div><div class="person-actions"><button class="btn btn-light" onclick="viewStuDetail('${s.id}')">View</button><button class="btn-edit" onclick="openStuMod('${s.id}')" ${can("edit")?"":"disabled"}>Edit</button><button class="btn-del" onclick="deleteItem('students','${s.id}')" ${can("del")?"":"disabled"}>✕</button></div></div></div>`).join("")||'<div style="color:var(--muted);padding:20px;">No students found.</div>';};
     window.openStuMod=function(id){if(!can("edit"))return;const s=id?db.students.find(x=>x.id===id):{};openModal(id?"Edit Student":"Add Student","",`<div class="form-grid"><div class="field"><label>Student Photo</label><input id="s_photo_file" type="file" accept="image/*" onchange="previewPersonPhoto(this, 's_photo_preview', 35)"/><img id="s_photo_preview" src="${esc(s.photo||'')}" style="${s.photo?'':'display:none;'}width:76px;height:76px;object-fit:cover;border-radius:50%;margin-top:8px;"/></div><div class="field"><label>Admission Number *</label><input id="s_a" value="${esc(s.admissionNo||"")}" required/></div><div class="field"><label>Full Name *</label><input id="s_n" value="${esc(s.fullName||"")}" required/></div><div class="field"><label>Name in Sinhala</label><input id="s_si" value="${esc(s.sinhalaName||"")}"/></div><div class="field"><label>Gender</label><select id="s_g"><option ${s.gender==="Male"?"selected":""}>Male</option><option ${s.gender==="Female"?"selected":""}>Female</option></select></div><div class="field"><label>Date of Birth</label><input id="s_d" type="date" value="${esc(s.dob||"")}"/></div><div class="field"><label>Grade (1–13)</label><input id="s_gr" value="${esc(s.grade||"")}"/></div><div class="field"><label>Class / Section</label><input id="s_c" value="${esc(s.classSection||"")}"/></div><div class="field"><label>Admission Date</label><input id="s_ad" type="date" value="${esc(s.admissionDate||"")}"/></div><div class="field"><label>Parent / Guardian</label><input id="s_p" value="${esc(s.parentName||"")}"/></div><div class="field"><label>Parent Phone</label><input id="s_ph" value="${esc(s.parentPhone||"")}"/></div><div class="field"><label>Address</label><input id="s_ar" value="${esc(s.address||"")}"/></div><div class="field"><label>Notes</label><input id="s_nt" value="${esc(s.notes||"")}"/></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveStuMod('${id||""}')">Save record</button>`);};
-    window.saveStuMod=async function(id){if(!can("edit"))return;const oldStu=id?db.students.find(x=>x.id===id):null;const photo=await readPersonPhoto("s_photo_file",oldStu?.photo||"");upsertArray(db.students,{id:id||("stu_"+Date.now()),photo,admissionNo:document.getElementById("s_a").value.trim(),fullName:document.getElementById("s_n").value.trim(),sinhalaName:document.getElementById("s_si").value.trim(),gender:document.getElementById("s_g").value,dob:document.getElementById("s_d").value,grade:document.getElementById("s_gr").value.trim(),classSection:document.getElementById("s_c").value.trim(),admissionDate:document.getElementById("s_ad").value,parentName:document.getElementById("s_p").value.trim(),parentPhone:document.getElementById("s_ph").value.trim(),address:document.getElementById("s_ar").value.trim(),notes:document.getElementById("s_nt").value.trim()});saveLocal();closeModal();render();await syncCloud(true);};
+    window.saveStuMod=async function(id){if(!can("edit"))return;const oldStu=id?db.students.find(x=>x.id===id):null;const rawPhoto=await readPersonPhoto("s_photo_file",oldStu?.photo||"");const admVal=(document.getElementById("s_a")?.value||"").trim();const photo=await uploadPhotoToSupabaseStorage(rawPhoto,"students",admVal||id||"stu");upsertArray(db.students,{id:id||("stu_"+Date.now()),photo,admissionNo:document.getElementById("s_a").value.trim(),fullName:document.getElementById("s_n").value.trim(),sinhalaName:document.getElementById("s_si").value.trim(),gender:document.getElementById("s_g").value,dob:document.getElementById("s_d").value,grade:document.getElementById("s_gr").value.trim(),classSection:document.getElementById("s_c").value.trim(),admissionDate:document.getElementById("s_ad").value,parentName:document.getElementById("s_p").value.trim(),parentPhone:document.getElementById("s_ph").value.trim(),address:document.getElementById("s_ar").value.trim(),notes:document.getElementById("s_nt").value.trim()});saveLocal();closeModal();render();await syncCloud(true);};
 
     function renderTeachers(container,p){setHead("Teachers","Teachers");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">👩‍🏫 Teachers</div><div class="card-sub">Create, search, update and manage records</div></div><button class="btn btn-primary" onclick="openTchMod()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="tc_q" class="search-box" placeholder="Search records..." oninput="paintTch()"/><button class="btn btn-light" onclick="exportPdf('teachers')">↓ PDF</button></div><div class="table-wrap"><table><thead><tr><th>PHOTO</th><th>STAFF NUMBER</th><th>FULL NAME</th><th>NAME IN SINHALA</th><th>NIC NUMBER</th><th>PHONE</th><th>EMAIL</th><th>SUBJECTS</th><th>CLASSES</th><th>APPOINTMENT DATE</th><th>ADDRESS</th><th>ACTIONS</th></tr></thead><tbody id="tc_tb"></tbody></table></div></div>`;paintTch();}
     window.paintTch=function(){const tb=document.getElementById("tc_tb");if(!tb)return;const q=(document.getElementById("tc_q")?.value||"").trim().toLowerCase();tb.innerHTML=db.teachers.filter(t=>!q||JSON.stringify(t).toLowerCase().includes(q)).map(t=>`<tr><td>${t.photo?`<img src="${t.photo}" style="width:34px;height:34px;object-fit:cover;border-radius:8px;border:1px solid var(--border);"/>`:`<span class="photo-box">📷</span>`}</td><td>${esc(t.staffNo)}</td><td>${esc(t.fullName)}</td><td>${esc(t.sinhalaName)}</td><td>${esc(t.nic)}</td><td>${esc(t.phone)}</td><td>${esc(t.email)}</td><td>${esc(t.subjects)}</td><td>${esc(t.classes)}</td><td>${esc(t.appDate||"—")}</td><td>${esc(t.address)}</td><td style="white-space:nowrap;"><button class="btn-edit" onclick="openTchMod('${t.id}')" ${can("edit")?"":"disabled"}>Edit</button><button class="btn-del" onclick="deleteItem('teachers','${t.id}')" ${can("del")?"":"disabled"}>✕</button></td></tr>`).join("");};
