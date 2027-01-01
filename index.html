@@ -2059,8 +2059,9 @@
               <div class="card-sub">Filter all school records by date range, module, or keyword and print a complete report</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-light" onclick="exportFullSearchCsv()">↓ CSV</button>
+              <button class="btn btn-light" onclick="exportFullSearchPdf()">↓ PDF</button>
               <button class="btn btn-primary" onclick="printFullSearchReport()">🖨 Print Report</button>
+              <button class="btn btn-light" onclick="viewSelectedFullSearchItems()">👁 View</button>
             </div>
           </div>
 
@@ -2189,6 +2190,52 @@
       render();
     };
 
+    window.exportFullSearchPdf = function() {
+      const rows = getFilteredSearchItems();
+      if (!rows.length) { alert("Export කිරීමට records නැහැ."); return; }
+      const rangeLabel = (frsFromDate || frsToDate)
+        ? `${esc(frsFromDate || "Start")} to ${esc(frsToDate || "End")}`
+        : "All Dates";
+      const w = window.open("", "_blank");
+      w.document.write(`
+        <html lang="si">
+          <head>
+            <meta charset="UTF-8"/>
+            <title>Full Report PDF — අ/ධම්මදින්න ම.වි.</title>
+            <style>
+              body { font-family: system-ui, "Noto Sans Sinhala", sans-serif; padding: 24px; color: #0f172a; }
+              h2 { margin: 0 0 4px; }
+              .meta { font-size: 12.5px; color: #475569; margin-bottom: 14px; }
+              table { width: 100%; border-collapse: collapse; font-size: 12px; }
+              th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; }
+              th { background: #f1f5f9; }
+              .sig-section { display: flex; justify-content: space-between; gap: 40px; margin-top: 48px; page-break-inside: avoid; }
+              .sig-box { flex: 1; text-align: center; }
+              .sig-line { border-top: 1px dotted #334155; padding-top: 6px; font-size: 12px; font-weight: 600; }
+              @media print { @page { size: A4; margin: 12mm; } }
+            </style>
+          </head>
+          <body>
+            <h2>අ/ධම්මදින්න ම.වි. — Full Report</h2>
+            <div class="meta">Date Range: <strong>${rangeLabel}</strong> · Module: <strong>${esc(frsModule)}</strong> · Total Records: <strong>${rows.length}</strong></div>
+            <table>
+              <thead><tr><th>Date</th><th>Module</th><th>Record / Title</th><th>Details</th></tr></thead>
+              <tbody>
+                ${rows.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.module)}</td><td>${esc(r.title)}</td><td>${esc(r.detail)}</td></tr>`).join("")}
+              </tbody>
+            </table>
+            <div class="sig-section">
+              <div class="sig-box"><div class="sig-line">පන්ති භාර ගුරුතුමා / ගුරුතුමිය</div></div>
+              <div class="sig-box"><div class="sig-line">විදුහල්පතිගේ අත්සන</div></div>
+            </div>
+          </body>
+        </html>
+      `);
+      w.document.close();
+      w.focus();
+      setTimeout(() => w.print(), 250);
+    };
+
     window.exportFullSearchCsv = function() {
       const rows = getFilteredSearchItems();
       if (!rows.length) { alert("Export කිරීමට records නැහැ."); return; }
@@ -2244,6 +2291,85 @@
         </div>
       `;
     }
+
+
+    window.viewSelectedFullSearchItems = function() {
+      const allRows = getFilteredSearchItems();
+      const selectedRows = allRows.filter((r, i) => frsSelectedKeys.has(getFrsRowKey(r, i)));
+      if (selectedRows.length === 0) {
+        alert("View කිරීමට අවශ්‍ය records (checkboxes) select කරන්න.");
+        return;
+      }
+
+      const rangeLabel = (frsFromDate || frsToDate)
+        ? `${esc(frsFromDate || "Start")} to ${esc(frsToDate || "End")}`
+        : "All Dates";
+
+      const detailParts = selectedRows.map((r, idx) => {
+        const parts = String(r.detail || "—")
+          .split(/\s+·\s+|\s{2,}/)
+          .map(s => s.trim())
+          .filter(Boolean);
+        const chipsHtml = parts.map(p =>
+          `<span style="display:inline-block;background:#f1f5f9;border:1px solid #e2e8f0;color:#1e293b;padding:2px 8px;border-radius:6px;font-size:11.5px;margin:2px 4px 2px 0;">${esc(p)}</span>`
+        ).join("");
+
+        return `
+          <tr>
+            <td style="text-align:center;color:var(--muted);">${idx + 1}</td>
+            <td style="white-space:nowrap;"><strong>${esc(r.date)}</strong></td>
+            <td><span class="grade-pill">${esc(r.module)}</span></td>
+            <td><strong>${esc(r.title)}</strong></td>
+            <td>${chipsHtml}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const prbCards = selectedRows
+        .filter(r => r.prbRecord)
+        .map(r => buildPrbDetailedPrintHtml(r.prbRecord))
+        .join("");
+
+      const modalBodyHtml = `
+        <style>
+          .frs-view-meta { display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:#475569;background:#f8fafc;border:1px solid var(--border);padding:10px 12px;border-radius:8px;margin-bottom:14px; }
+          .prb-detail-card { border:1px solid #cbd5e1;border-radius:8px;padding:12px 14px;margin-top:12px;background:#fff; }
+          .prb-detail-title { font-size:13.5px;font-weight:700;margin-bottom:8px;color:#0f172a; }
+          .prb-detail-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 12px;font-size:12px;color:#334155;margin-bottom:10px; }
+          .prb-marks-table { width:100%;border-collapse:collapse;margin-bottom:8px;font-size:12px; }
+          .prb-marks-table th, .prb-marks-table td { border:1px solid #cbd5e1;padding:6px 8px; }
+          .prb-marks-table th { background:#f1f5f9; }
+          .prb-detail-summary { display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;font-weight:600;background:#f8fafc;padding:7px 10px;border-radius:6px; }
+        </style>
+        <div class="frs-view-meta">
+          <span>Selected Records: <strong>${selectedRows.length}</strong></span>
+          <span>Date Range: <strong>${rangeLabel}</strong></span>
+          <span>Module: <strong>${esc(frsModule)}</strong></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:38px;text-align:center;">#</th>
+                <th>DATE</th>
+                <th>MODULE</th>
+                <th>RECORD / TITLE</th>
+                <th>FULL DETAILS</th>
+              </tr>
+            </thead>
+            <tbody>${detailParts}</tbody>
+          </table>
+        </div>
+        ${prbCards ? `<div style="margin-top:16px;"><div style="font-size:13.5px;font-weight:700;margin-bottom:6px;">📚 Progress Report Book — Subject Breakdown</div>${prbCards}</div>` : ""}
+      `;
+
+      openModal(
+        `Selected Records Details (${selectedRows.length})`,
+        "තෝරාගත් වාර්තාවල සම්පූර්ණ විස්තර (Selected Items Full Details)",
+        modalBodyHtml,
+        `<button class="btn btn-light" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="closeModal();printFullSearchReport()">🖨 Print Selected</button>`
+      );
+    };
 
     window.printFullSearchReport = function() {
       const allRows = getFilteredSearchItems();
@@ -2573,7 +2699,7 @@
     /* TIMETABLE */
     function renderTimetable(container, p) {
       setHead("Timetable", "Timetable");
-      container.innerHTML = `<div class="card"><div class="card-head"><div><div class="card-title">📅 Timetable</div><div class="card-sub">Create, search, update and manage records</div></div><button class="btn btn-primary" onclick="openTimetableModal()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="ttSearch" class="search-box" type="text" placeholder="Search records..." oninput="paintTimetableRows()"/><button class="btn btn-light" onclick="exportCsv('timetable')">↓ CSV</button></div><div class="table-wrap"><table><thead><tr><th>GRADE</th><th>CLASS / SECTION</th><th>DAY</th><th>PERIOD</th><th>START TIME</th><th>END TIME</th><th>SUBJECT</th><th>TEACHER</th><th>ROOM</th><th>ACTIONS</th></tr></thead><tbody id="ttTbody"></tbody></table></div></div>`;
+      container.innerHTML = `<div class="card"><div class="card-head"><div><div class="card-title">📅 Timetable</div><div class="card-sub">Create, search, update and manage records</div></div><button class="btn btn-primary" onclick="openTimetableModal()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="ttSearch" class="search-box" type="text" placeholder="Search records..." oninput="paintTimetableRows()"/><button class="btn btn-light" onclick="exportPdf('timetable')">↓ PDF</button></div><div class="table-wrap"><table><thead><tr><th>GRADE</th><th>CLASS / SECTION</th><th>DAY</th><th>PERIOD</th><th>START TIME</th><th>END TIME</th><th>SUBJECT</th><th>TEACHER</th><th>ROOM</th><th>ACTIONS</th></tr></thead><tbody id="ttTbody"></tbody></table></div></div>`;
       paintTimetableRows();
     }
     window.paintTimetableRows = function() {
@@ -3537,17 +3663,17 @@
       const res = await window.compressImageFileToKb(f, maxKb, 420);
       return res.dataUrl || (fallback || "");
     };
-    function renderStudents(container,p){setHead("Students","Students");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">🎓 Student Profiles</div><div class="card-sub">Student photos and details in profile cards</div></div><button class="btn btn-primary" onclick="openStuMod()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="st_q" class="people-search" placeholder="Search name, admission no, grade..." oninput="paintStu()"/><button class="btn btn-light" onclick="exportCsv('students')">↓ CSV</button></div><div id="st_cards" class="people-grid"></div></div>`;paintStu();}
+    function renderStudents(container,p){setHead("Students","Students");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">🎓 Student Profiles</div><div class="card-sub">Student photos and details in profile cards</div></div><button class="btn btn-primary" onclick="openStuMod()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="st_q" class="people-search" placeholder="Search name, admission no, grade..." oninput="paintStu()"/><button class="btn btn-light" onclick="exportPdf('students')">↓ PDF</button></div><div id="st_cards" class="people-grid"></div></div>`;paintStu();}
     window.paintStu=function(){const box=document.getElementById("st_cards");if(!box)return;const q=(document.getElementById("st_q")?.value||"").trim().toLowerCase();const rows=db.students.filter(s=>!q||JSON.stringify(s).toLowerCase().includes(q));box.innerHTML=rows.map(s=>`<div class="person-card"><div class="person-cover"></div><div class="person-body">${s.photo?`<img class="person-photo" src="${s.photo}" alt="Student photo"/>`:`<div class="person-photo" style="display:grid;place-items:center;font-size:30px;">🎓</div>`}<div class="person-name">${esc(s.fullName)}</div><div class="person-meta">Admission: ${esc(s.admissionNo||"—")}<br/>Grade ${esc(s.grade||"—")} · ${esc(s.classSection||"—")}<br/>${esc(s.parentPhone||"")}</div><div class="person-actions"><button class="btn btn-light" onclick="viewStuDetail('${s.id}')">View</button><button class="btn-edit" onclick="openStuMod('${s.id}')" ${can("edit")?"":"disabled"}>Edit</button><button class="btn-del" onclick="deleteItem('students','${s.id}')" ${can("del")?"":"disabled"}>✕</button></div></div></div>`).join("")||'<div style="color:var(--muted);padding:20px;">No students found.</div>';};
     window.openStuMod=function(id){if(!can("edit"))return;const s=id?db.students.find(x=>x.id===id):{};openModal(id?"Edit Student":"Add Student","",`<div class="form-grid"><div class="field"><label>Student Photo</label><input id="s_photo_file" type="file" accept="image/*" onchange="previewPersonPhoto(this, 's_photo_preview', 35)"/><img id="s_photo_preview" src="${esc(s.photo||'')}" style="${s.photo?'':'display:none;'}width:76px;height:76px;object-fit:cover;border-radius:50%;margin-top:8px;"/></div><div class="field"><label>Admission Number *</label><input id="s_a" value="${esc(s.admissionNo||"")}" required/></div><div class="field"><label>Full Name *</label><input id="s_n" value="${esc(s.fullName||"")}" required/></div><div class="field"><label>Name in Sinhala</label><input id="s_si" value="${esc(s.sinhalaName||"")}"/></div><div class="field"><label>Gender</label><select id="s_g"><option ${s.gender==="Male"?"selected":""}>Male</option><option ${s.gender==="Female"?"selected":""}>Female</option></select></div><div class="field"><label>Date of Birth</label><input id="s_d" type="date" value="${esc(s.dob||"")}"/></div><div class="field"><label>Grade (1–13)</label><input id="s_gr" value="${esc(s.grade||"")}"/></div><div class="field"><label>Class / Section</label><input id="s_c" value="${esc(s.classSection||"")}"/></div><div class="field"><label>Admission Date</label><input id="s_ad" type="date" value="${esc(s.admissionDate||"")}"/></div><div class="field"><label>Parent / Guardian</label><input id="s_p" value="${esc(s.parentName||"")}"/></div><div class="field"><label>Parent Phone</label><input id="s_ph" value="${esc(s.parentPhone||"")}"/></div><div class="field"><label>Address</label><input id="s_ar" value="${esc(s.address||"")}"/></div><div class="field"><label>Notes</label><input id="s_nt" value="${esc(s.notes||"")}"/></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveStuMod('${id||""}')">Save record</button>`);};
     window.saveStuMod=async function(id){if(!can("edit"))return;const oldStu=id?db.students.find(x=>x.id===id):null;const photo=await readPersonPhoto("s_photo_file",oldStu?.photo||"");upsertArray(db.students,{id:id||("stu_"+Date.now()),photo,admissionNo:document.getElementById("s_a").value.trim(),fullName:document.getElementById("s_n").value.trim(),sinhalaName:document.getElementById("s_si").value.trim(),gender:document.getElementById("s_g").value,dob:document.getElementById("s_d").value,grade:document.getElementById("s_gr").value.trim(),classSection:document.getElementById("s_c").value.trim(),admissionDate:document.getElementById("s_ad").value,parentName:document.getElementById("s_p").value.trim(),parentPhone:document.getElementById("s_ph").value.trim(),address:document.getElementById("s_ar").value.trim(),notes:document.getElementById("s_nt").value.trim()});saveLocal();closeModal();render();await syncCloud(true);};
 
-    function renderTeachers(container,p){setHead("Teachers","Teachers");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">👩‍🏫 Teachers</div><div class="card-sub">Create, search, update and manage records</div></div><button class="btn btn-primary" onclick="openTchMod()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="tc_q" class="search-box" placeholder="Search records..." oninput="paintTch()"/><button class="btn btn-light" onclick="exportCsv('teachers')">↓ CSV</button></div><div class="table-wrap"><table><thead><tr><th>PHOTO</th><th>STAFF NUMBER</th><th>FULL NAME</th><th>NAME IN SINHALA</th><th>NIC NUMBER</th><th>PHONE</th><th>EMAIL</th><th>SUBJECTS</th><th>CLASSES</th><th>APPOINTMENT DATE</th><th>ADDRESS</th><th>ACTIONS</th></tr></thead><tbody id="tc_tb"></tbody></table></div></div>`;paintTch();}
+    function renderTeachers(container,p){setHead("Teachers","Teachers");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">👩‍🏫 Teachers</div><div class="card-sub">Create, search, update and manage records</div></div><button class="btn btn-primary" onclick="openTchMod()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="tc_q" class="search-box" placeholder="Search records..." oninput="paintTch()"/><button class="btn btn-light" onclick="exportPdf('teachers')">↓ PDF</button></div><div class="table-wrap"><table><thead><tr><th>PHOTO</th><th>STAFF NUMBER</th><th>FULL NAME</th><th>NAME IN SINHALA</th><th>NIC NUMBER</th><th>PHONE</th><th>EMAIL</th><th>SUBJECTS</th><th>CLASSES</th><th>APPOINTMENT DATE</th><th>ADDRESS</th><th>ACTIONS</th></tr></thead><tbody id="tc_tb"></tbody></table></div></div>`;paintTch();}
     window.paintTch=function(){const tb=document.getElementById("tc_tb");if(!tb)return;const q=(document.getElementById("tc_q")?.value||"").trim().toLowerCase();tb.innerHTML=db.teachers.filter(t=>!q||JSON.stringify(t).toLowerCase().includes(q)).map(t=>`<tr><td>${t.photo?`<img src="${t.photo}" style="width:34px;height:34px;object-fit:cover;border-radius:8px;border:1px solid var(--border);"/>`:`<span class="photo-box">📷</span>`}</td><td>${esc(t.staffNo)}</td><td>${esc(t.fullName)}</td><td>${esc(t.sinhalaName)}</td><td>${esc(t.nic)}</td><td>${esc(t.phone)}</td><td>${esc(t.email)}</td><td>${esc(t.subjects)}</td><td>${esc(t.classes)}</td><td>${esc(t.appDate||"—")}</td><td>${esc(t.address)}</td><td style="white-space:nowrap;"><button class="btn-edit" onclick="openTchMod('${t.id}')" ${can("edit")?"":"disabled"}>Edit</button><button class="btn-del" onclick="deleteItem('teachers','${t.id}')" ${can("del")?"":"disabled"}>✕</button></td></tr>`).join("");};
     window.openTchMod=function(id){if(!can("edit"))return;const t=id?db.teachers.find(x=>x.id===id):{};openModal(id?"Edit Teacher":"Add Teacher","",`<div class="form-grid"><div class="field"><label>Staff Number</label><input id="t_n" value="${esc(t.staffNo||"")}"/></div><div class="field"><label>Full Name *</label><input id="t_f" value="${esc(t.fullName||"")}" required/></div><div class="field"><label>Name in Sinhala</label><input id="t_s" value="${esc(t.sinhalaName||"")}"/></div><div class="field"><label>NIC Number</label><input id="t_i" value="${esc(t.nic||"")}"/></div><div class="field"><label>Phone</label><input id="t_p" value="${esc(t.phone||"")}"/></div><div class="field"><label>Email</label><input id="t_e" value="${esc(t.email||"")}"/></div><div class="field"><label>Subjects</label><input id="t_sb" value="${esc(t.subjects||"")}"/></div><div class="field"><label>Classes</label><input id="t_c" value="${esc(t.classes||"")}"/></div><div class="field"><label>Appointment Date</label><input id="t_d" type="date" value="${esc(t.appDate||"")}"/></div><div class="field"><label>Address</label><input id="t_a" value="${esc(t.address||"")}"/></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveTchMod('${id||""}')">Save record</button>`);};
     window.saveTchMod=async function(id){if(!can("edit"))return;upsertArray(db.teachers,{id:id||("tch_"+Date.now()),staffNo:document.getElementById("t_n").value.trim(),fullName:document.getElementById("t_f").value.trim(),sinhalaName:document.getElementById("t_s").value.trim(),nic:document.getElementById("t_i").value.trim(),phone:document.getElementById("t_p").value.trim(),email:document.getElementById("t_e").value.trim(),subjects:document.getElementById("t_sb").value.trim(),classes:document.getElementById("t_c").value.trim(),appDate:document.getElementById("t_d").value,address:document.getElementById("t_a").value.trim()});saveLocal();closeModal();render();await syncCloud(true);};
 
-    function renderClasses(container,p){setHead("Classes","Classes");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">🏫 Classes</div><div class="card-sub">Create, search, update and manage records</div></div><button class="btn btn-primary" onclick="openClsMod()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="cl_q" class="search-box" placeholder="Search records..." oninput="paintCls()"/><button class="btn btn-light" onclick="exportCsv('classes')">↓ CSV</button></div><div class="table-wrap"><table><thead><tr><th>GRADE (1–13)</th><th>SECTION</th><th>CLASS TEACHER</th><th>ACADEMIC YEAR</th><th>ROOM NUMBER</th><th>ACTIONS</th></tr></thead><tbody id="cl_tb"></tbody></table></div></div>`;paintCls();}
+    function renderClasses(container,p){setHead("Classes","Classes");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">🏫 Classes</div><div class="card-sub">Create, search, update and manage records</div></div><button class="btn btn-primary" onclick="openClsMod()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="cl_q" class="search-box" placeholder="Search records..." oninput="paintCls()"/><button class="btn btn-light" onclick="exportPdf('classes')">↓ PDF</button></div><div class="table-wrap"><table><thead><tr><th>GRADE (1–13)</th><th>SECTION</th><th>CLASS TEACHER</th><th>ACADEMIC YEAR</th><th>ROOM NUMBER</th><th>ACTIONS</th></tr></thead><tbody id="cl_tb"></tbody></table></div></div>`;paintCls();}
     window.paintCls=function(){const tb=document.getElementById("cl_tb");if(!tb)return;const q=(document.getElementById("cl_q")?.value||"").trim().toLowerCase();tb.innerHTML=db.classes.filter(c=>!q||JSON.stringify(c).toLowerCase().includes(q)).map(c=>`<tr><td>${esc(c.grade)}</td><td>${esc(c.section)}</td><td>${esc(c.teacher)}</td><td>${esc(c.year)}</td><td>${esc(c.room)}</td><td style="white-space:nowrap;"><button class="btn-edit" onclick="openClsMod('${c.id}')" ${can("edit")?"":"disabled"}>Edit</button><button class="btn-del" onclick="deleteItem('classes','${c.id}')" ${can("del")?"":"disabled"}>✕</button></td></tr>`).join("");};
     window.openClsMod=function(id){if(!can("edit"))return;const c=id?db.classes.find(x=>x.id===id):{};openModal(id?"Edit Class":"Add Class","",`<div class="form-grid"><div class="field"><label>Grade (1–13) *</label><input id="c_g" value="${esc(c.grade||"")}" required/></div><div class="field"><label>Section</label><input id="c_s" value="${esc(c.section||"")}"/></div><div class="field"><label>Class Teacher</label><input id="c_t" value="${esc(c.teacher||"")}"/></div><div class="field"><label>Academic Year</label><input id="c_y" value="${esc(c.year||"2026")}"/></div><div class="field"><label>Room Number</label><input id="c_r" value="${esc(c.room||"")}"/></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveClsMod('${id||""}')">Save record</button>`);};
     window.saveClsMod=async function(id){if(!can("edit"))return;upsertArray(db.classes,{id:id||("cls_"+Date.now()),grade:document.getElementById("c_g").value.trim(),section:document.getElementById("c_s").value.trim(),teacher:document.getElementById("c_t").value.trim(),year:document.getElementById("c_y").value.trim(),room:document.getElementById("c_r").value.trim()});saveLocal();closeModal();render();await syncCloud(true);};
@@ -3562,12 +3688,12 @@
     window.openSingleAtt=function(){if(!can("edit"))return;openModal("Add Attendance","Fill in the fields below and click Save record",`<div class="form-grid"><div class="field"><label>Date *</label><input id="a_d" type="date" value="${esc(attDate)}" required/></div><div class="field"><label>Student admission no. *</label><input id="a_a" oninput="autoFillStudentByAdm(this.value, 'a_n', 'a_g', 'a_c')" required/></div><div class="field"><label>Student name</label><input id="a_n"/></div><div class="field"><label>Grade</label><input id="a_g"/></div><div class="field"><label>Class</label><input id="a_c"/></div><div class="field"><label>Status</label><select id="a_s"><option>Present</option><option>Absent</option><option>Late</option><option>Leave</option></select></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveSingleAtt()">Save record</button>`);};
     window.saveSingleAtt=async function(){if(!can("edit"))return;db.attendance.push({id:"att_"+Date.now(),date:document.getElementById("a_d").value,admissionNo:document.getElementById("a_a").value.trim(),studentName:document.getElementById("a_n").value.trim(),grade:document.getElementById("a_g").value.trim(),classSection:document.getElementById("a_c").value.trim(),status:document.getElementById("a_s").value});saveLocal();closeModal();render();await syncCloud(true);};
 
-    function renderExams(container,p){setHead("Examinations","Examinations");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">📝 Examinations</div><div class="card-sub">Create, search, update and manage records</div></div><button class="btn btn-primary" onclick="openExMod()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="ex_q" class="search-box" placeholder="Search records..." oninput="paintEx()"/><button class="btn btn-light" onclick="exportCsv('exams')">↓ CSV</button></div><div class="table-wrap"><table><thead><tr><th>EXAM NAME</th><th>YEAR</th><th>TERM</th><th>GRADE</th><th>START DATE</th><th>END DATE</th><th>NOTES</th><th>ACTIONS</th></tr></thead><tbody id="ex_tb"></tbody></table></div></div>`;paintEx();}
+    function renderExams(container,p){setHead("Examinations","Examinations");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">📝 Examinations</div><div class="card-sub">Create, search, update and manage records</div></div><button class="btn btn-primary" onclick="openExMod()" ${p.edit?"":"disabled"}>+ Add new</button></div><div class="toolbar"><input id="ex_q" class="search-box" placeholder="Search records..." oninput="paintEx()"/><button class="btn btn-light" onclick="exportPdf('exams')">↓ PDF</button></div><div class="table-wrap"><table><thead><tr><th>EXAM NAME</th><th>YEAR</th><th>TERM</th><th>GRADE</th><th>START DATE</th><th>END DATE</th><th>NOTES</th><th>ACTIONS</th></tr></thead><tbody id="ex_tb"></tbody></table></div></div>`;paintEx();}
     window.paintEx=function(){const tb=document.getElementById("ex_tb");if(!tb)return;const q=(document.getElementById("ex_q")?.value||"").trim().toLowerCase();tb.innerHTML=db.exams.filter(e=>!q||JSON.stringify(e).toLowerCase().includes(q)).map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.year)}</td><td>${esc(e.term)}</td><td>${esc(e.grade)}</td><td>${esc(e.startDate)}</td><td>${esc(e.endDate)}</td><td>${esc(e.notes||"—")}</td><td><button class="btn-edit" onclick="openExMod('${e.id}')" ${can("edit")?"":"disabled"}>Edit</button><button class="btn-del" onclick="deleteItem('exams','${e.id}')" ${can("del")?"":"disabled"}>✕</button></td></tr>`).join("");};
     window.openExMod=function(id){if(!can("edit"))return;const e=id?db.exams.find(x=>x.id===id):{};openModal(id?"Edit Exam":"Add Exam","",`<div class="form-grid"><div class="field"><label>Exam Name *</label><input id="e_n" value="${esc(e.name||"")}" required/></div><div class="field"><label>Year</label><input id="e_y" value="${esc(e.year||"2026")}"/></div><div class="field"><label>Term</label><input id="e_t" value="${esc(e.term||"Term 1")}"/></div><div class="field"><label>Grade</label><input id="e_g" value="${esc(e.grade||"")}"/></div><div class="field"><label>Start Date</label><input id="e_s" type="date" value="${esc(e.startDate||"")}"/></div><div class="field"><label>End Date</label><input id="e_e" type="date" value="${esc(e.endDate||"")}"/></div><div class="field"><label>Notes</label><input id="e_nt" value="${esc(e.notes||"")}"/></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveExMod('${id||""}')">Save record</button>`);};
     window.saveExMod=async function(id){if(!can("edit"))return;upsertArray(db.exams,{id:id||("ex_"+Date.now()),name:document.getElementById("e_n").value.trim(),year:document.getElementById("e_y").value.trim(),term:document.getElementById("e_t").value.trim(),grade:document.getElementById("e_g").value.trim(),startDate:document.getElementById("e_s").value,endDate:document.getElementById("e_e").value,notes:document.getElementById("e_nt").value.trim()});saveLocal();closeModal();render();await syncCloud(true);};
 
-    function renderResults(container,p){setHead("Exam Results","Exam Results");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">📊 Exam Results</div><div class="card-sub">Create, search, update and manage records</div></div><div style="display:flex;gap:8px;"><button class="btn btn-green" onclick="openResMod(null,true)" ${p.edit?"":"disabled"}>+ Add All Subjects</button><button class="btn btn-primary" onclick="openResMod(null,false)" ${p.edit?"":"disabled"}>+ Add new</button></div></div><div class="toolbar"><input id="rs_q" class="search-box" placeholder="Search records..." oninput="paintRes()"/><button class="btn btn-light" onclick="exportCsv('results')">↓ CSV</button></div><div class="table-wrap"><table><thead><tr><th>EXAM NAME</th><th>YEAR</th><th>TERM</th><th>STUDENT ADMISSION NO.</th><th>STUDENT NAME</th><th>GRADE</th><th>SUBJECT</th><th>MARKS (0–100)</th><th>GRADE / RESULT</th><th>REMARKS</th><th>ACTIONS</th></tr></thead><tbody id="rs_tb"></tbody></table></div></div>`;paintRes();}
+    function renderResults(container,p){setHead("Exam Results","Exam Results");container.innerHTML=`<div class="card"><div class="card-head"><div><div class="card-title">📊 Exam Results</div><div class="card-sub">Create, search, update and manage records</div></div><div style="display:flex;gap:8px;"><button class="btn btn-green" onclick="openResMod(null,true)" ${p.edit?"":"disabled"}>+ Add All Subjects</button><button class="btn btn-primary" onclick="openResMod(null,false)" ${p.edit?"":"disabled"}>+ Add new</button></div></div><div class="toolbar"><input id="rs_q" class="search-box" placeholder="Search records..." oninput="paintRes()"/><button class="btn btn-light" onclick="exportPdf('results')">↓ PDF</button></div><div class="table-wrap"><table><thead><tr><th>EXAM NAME</th><th>YEAR</th><th>TERM</th><th>STUDENT ADMISSION NO.</th><th>STUDENT NAME</th><th>GRADE</th><th>SUBJECT</th><th>MARKS (0–100)</th><th>GRADE / RESULT</th><th>REMARKS</th><th>ACTIONS</th></tr></thead><tbody id="rs_tb"></tbody></table></div></div>`;paintRes();}
     window.paintRes=function(){const tb=document.getElementById("rs_tb");if(!tb)return;const q=(document.getElementById("rs_q")?.value||"").trim().toLowerCase();tb.innerHTML=db.results.filter(r=>!q||JSON.stringify(r).toLowerCase().includes(q)).map(r=>`<tr><td>${esc(r.examName)}</td><td>${esc(r.year)}</td><td>${esc(r.term)}</td><td>${esc(r.admissionNo)}</td><td>${esc(r.studentName)}</td><td>${esc(r.grade)}</td><td>${esc(r.subject)}</td><td>${esc(r.marks)}</td><td><strong>${esc(r.gradeResult)}</strong></td><td>${esc(r.remarks||"—")}</td><td><button class="btn-edit" onclick="openResMod('${r.id}',false)" ${can("edit")?"":"disabled"}>Edit</button><button class="btn-del" onclick="deleteItem('results','${r.id}')" ${can("del")?"":"disabled"}>✕</button></td></tr>`).join("");};
     window.openResMod=function(id,allSub){if(!can("edit"))return;const r=id?db.results.find(x=>x.id===id):{};openModal(allSub?"Add All Subjects":"Add Exam Result","",`<div class="form-grid"><div class="field"><label>Exam Name *</label><input id="r_e" value="${esc(r.examName||"")}" required/></div><div class="field"><label>Year</label><input id="r_y" value="${esc(r.year||"2026")}"/></div><div class="field"><label>Term</label><input id="r_t" value="${esc(r.term||"Term 1")}"/></div><div class="field"><label>Student Admission No. *</label><input id="r_a" value="${esc(r.admissionNo||"")}" oninput="autoFillStudentByAdm(this.value, 'r_n', 'r_g', null)" required/></div><div class="field"><label>Student Name</label><input id="r_n" value="${esc(r.studentName||"")}"/></div><div class="field"><label>Grade</label><input id="r_g" value="${esc(r.grade||"")}"/></div>${allSub?`<div class="field" style="grid-column:1/-1;"><label>Subjects (Sinhala:85, Maths:75)</label><input id="r_m"/></div>`:`<div class="field"><label>Subject *</label><input id="r_s" value="${esc(r.subject||"")}" required/></div><div class="field"><label>Marks (0–100) *</label><input id="r_k" type="number" value="${esc(r.marks||"")}" required/></div>`}<div class="field" style="grid-column:1/-1;"><label>Remarks</label><input id="r_rm" value="${esc(r.remarks||"")}"/></div></div>`,`<button class="btn btn-light" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveResMod('${id||""}',${allSub})">Save record</button>`);};
     window.saveResMod=async function(id,allSub){if(!can("edit"))return;const base={examName:document.getElementById("r_e").value.trim(),year:document.getElementById("r_y").value.trim(),term:document.getElementById("r_t").value.trim(),admissionNo:document.getElementById("r_a").value.trim(),studentName:document.getElementById("r_n").value.trim(),grade:document.getElementById("r_g").value.trim(),remarks:document.getElementById("r_rm").value.trim()};const gFn=(mk)=>mk>=75?"A":mk>=65?"B":mk>=50?"C":mk>=35?"S":"W";if(allSub){document.getElementById("r_m").value.split(",").forEach((p,i)=>{const[s,m]=p.split(":").map(x=>(x||"").trim());if(s&&m!=="")db.results.push({id:"res_"+Date.now()+"_"+i,...base,subject:s,marks:Number(m),gradeResult:gFn(Number(m))});});}else{const mk=Number(document.getElementById("r_k").value);upsertArray(db.results,{id:id||("res_"+Date.now()),...base,subject:document.getElementById("r_s").value.trim(),marks:mk,gradeResult:gFn(mk)});}saveLocal();closeModal();render();await syncCloud(true);};
@@ -3583,7 +3709,7 @@
               <div class="field"><label>Username *</label><input id="u_n" required/></div>
               <div class="field"><label>Display Name *</label><input id="u_d" required/></div>
               <div class="field"><label>PIN *</label><input id="u_p" minlength="4" maxlength="8" required/></div>
-              <div class="field"><label>Role</label><select id="u_r"><option>Staff</option><option>Teacher</option><option>Principal</option><option>Admin</option></select></div>
+              <div class="field"><label>Role</label><select id="u_r"><option>Staff</option><option>Teacher</option><option>Principal</option><option>Admin</option><option>Guest</option></select></div>
             </div>
             <div class="perm-bar">
               <label class="perm-lbl"><input id="pv" type="checkbox" checked/> View</label>
@@ -3771,6 +3897,49 @@
     function upsertArray(arr,obj){const i=arr.findIndex(x=>x.id===obj.id);if(i!==-1)arr[i]=obj;else arr.push(obj);}
     window.deleteItem=async function(key,id){if(!can("del"))return;db[key]=(db[key]||[]).filter(x=>x.id!==id);saveLocal();render();await syncCloud(true);};
 
+    window.exportPdf=function(key){
+      const rows=db[key]||[];
+      if(!rows.length){alert("Export කිරීමට records නැහැ.");return;}
+      const keys=Object.keys(rows[0]).filter(k=>k!=="photo"&&k!=="id");
+      const titles={students:"Students",teachers:"Teachers",classes:"Classes",timetable:"Timetable",exams:"Examinations",results:"Exam Results"};
+      const title=titles[key]||key;
+      const w=window.open("","_blank");
+      w.document.write(`
+        <html lang="si">
+          <head>
+            <meta charset="UTF-8"/>
+            <title>${esc(title)} — PDF</title>
+            <style>
+              body{font-family:system-ui,"Noto Sans Sinhala",sans-serif;padding:24px;color:#0f172a;}
+              h2{margin:0 0 6px;}
+              .meta{font-size:12.5px;color:#475569;margin-bottom:14px;}
+              table{width:100%;border-collapse:collapse;font-size:11.5px;}
+              th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;word-break:break-word;}
+              th{background:#f1f5f9;text-transform:uppercase;font-size:10.5px;}
+              .sig-section{display:flex;justify-content:space-between;gap:40px;margin-top:48px;page-break-inside:avoid;}
+              .sig-box{flex:1;text-align:center;}
+              .sig-line{border-top:1px dotted #334155;padding-top:6px;font-size:12px;font-weight:600;}
+              @media print{@page{size:A4 landscape;margin:10mm;}}
+            </style>
+          </head>
+          <body>
+            <h2>අ/ධම්මදින්න ම.වි. — ${esc(title)}</h2>
+            <div class="meta">Total Records: <strong>${rows.length}</strong> · Printed: ${new Date().toLocaleDateString("en-GB")}</div>
+            <table>
+              <thead><tr>${keys.map(k=>`<th>${esc(k)}</th>`).join("")}</tr></thead>
+              <tbody>${rows.map(r=>`<tr>${keys.map(k=>`<td>${esc(r[k]??"—")}</td>`).join("")}</tr>`).join("")}</tbody>
+            </table>
+            <div class="sig-section">
+              <div class="sig-box"><div class="sig-line">පන්ති භාර ගුරුතුමා / ගුරුතුමිය</div></div>
+              <div class="sig-box"><div class="sig-line">විදුහල්පතිගේ අත්සන</div></div>
+            </div>
+          </body>
+        </html>
+      `);
+      w.document.close();
+      w.focus();
+      setTimeout(()=>w.print(),250);
+    };
     window.exportCsv=function(key){const rows=db[key]||[];if(!rows.length)return;const keys=Object.keys(rows[0]);const csv=[keys.join(","),...rows.map(r=>keys.map(k=>`"${String(r[k]??"").replace(/"/g,'""')}"`).join(","))].join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`${key}.csv`;a.click();};
     window.exportJson=function(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:"application/json"}));a.download="dhammadinna-erp-backup.json";a.click();};
 
