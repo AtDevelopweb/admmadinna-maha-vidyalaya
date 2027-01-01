@@ -975,6 +975,7 @@
       <button class="nav-btn" data-tab="reports" type="button"><span class="nav-ico">📈</span><span class="nav-label">Reports</span></button>
       <button class="nav-btn" data-tab="fullReportSearch" type="button"><span class="nav-ico">🔎</span><span class="nav-label">Full Report Search</span></button>
       <button class="nav-btn" data-tab="doenetsCert" type="button"><span class="nav-ico">📜</span><span class="nav-label">Doenets Certificates</span></button>
+      <button class="nav-btn" data-tab="edupubBooks" type="button"><span class="nav-ico">📚</span><span class="nav-label">Edupub Books</span></button>
       <button class="nav-btn" data-tab="backup" type="button"><span class="nav-ico">💾</span><span class="nav-label">Backup &amp; Restore</span></button>
       <button id="navSettings" class="nav-btn" data-tab="settings" type="button"><span class="nav-ico">⚙️</span><span class="nav-label">Settings</span></button>
 
@@ -1551,6 +1552,7 @@
         examPapers: () => renderExamPapers(container, p),
         fullReportSearch: () => renderFullReportSearch(container, p),
         doenetsCert: () => renderDoenetsCert(container, p),
+        edupubBooks: () => renderEdupubBooks(container, p),
         backup: () => renderBackup(container, p),
         progressFiles: () => renderProgressFiles(container, p),
         staffDetails: () => renderStaffDetails(container, p),
@@ -3352,6 +3354,35 @@
       `;
     }
 
+    function renderEdupubBooks(container) {
+      setHead("School Office / Edupub Books", "Edupub Books");
+      const url = "http://www.edupub.gov.lk/BooksDownload.php";
+      container.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">📚 අධ්‍යාපන ප්‍රකාශන දෙපාර්තමේන්තුව — පෙළපොත් බාගත කිරීම</div>
+              <div class="card-sub">Educational Publications Department Sri Lanka · Official Textbook Download Portal</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a class="btn btn-primary" href="${url}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">↗ Open in New Tab</a>
+              <button class="btn btn-light" type="button" onclick="navigator.clipboard.writeText('${url}').then(()=>alert('Link copied!'))">📋 Copy Link</button>
+            </div>
+          </div>
+
+          <div style="background:linear-gradient(135deg,#f0f6ff 0%,#eff6ff 100%);border:1px solid #bfdbfe;border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:14px;align-items:flex-start;">
+            <div style="font-size:15px;font-weight:700;color:#1e3a8a;">${url}</div>
+            <p style="font-size:13.5px;color:#334155;line-height:1.6;max-width:720px;margin:0;">
+              අධ්‍යාපන ප්‍රකාශන දෙපාර්තමේන්තුවේ නිල පෙළපොත් බාගත කිරීමේ සේවාව (edupub.gov.lk) වෙත ඉක්මනින් පිවිසීමට ඉහත <strong>"Open in New Tab"</strong> බොත්තම click කරන්න. ආරක්ෂක හේතු නිසා රජයේ වෙබ් අඩවි වෙනම browser tab එකක විවෘත වේ.
+            </p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+              <a class="btn btn-green" href="${url}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;padding:11px 18px;font-size:14px;">📚 edupub.gov.lk පෙළපොත් වෙත පිවිසෙන්න ↗</a>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderCalendar(container) {
       setHead("School Calendar", "School Calendar");
       const mNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -3982,6 +4013,7 @@
       "Reports": "වාර්තා",
       "Full Report Search": "සම්පූර්ණ වාර්තා සෙවීම",
       "Doenets Certificates": "Doenets සහතික",
+      "Edupub Books": "පෙළපොත් (Edupub)",
       "Backup & Restore": "උපස්ථ සහ ප්‍රතිසාධනය",
       "Settings": "සැකසුම්",
       "Progress Files (1-8)": "ප්‍රගති ගොනු (1-8)",
