@@ -1980,8 +1980,6 @@
             </div>
           </div>
         </div>
-        <div class="dash-people"><div class="dash-people-head"><div><strong>🎓 Student Profiles</strong><div style="font-size:11px;color:var(--muted);">Quick view · ${stuCount} students</div></div><input id="dashStuSearch" class="people-search" placeholder="Search students..." oninput="paintDashPeople()"/><button class="btn btn-light" onclick="switchTab('students')">View all</button></div><div id="dashStuCards" class="dash-people-grid"></div></div>
-        <div class="dash-people"><div class="dash-people-head"><div><strong>👥 Staff Profiles</strong><div style="font-size:11px;color:var(--muted);">Quick view · ${empCount} staff</div></div><input id="dashStaffSearch" class="people-search" placeholder="Search staff..." oninput="paintDashPeople()"/><button class="btn btn-light" onclick="switchTab('staffDetails')">View all</button></div><div id="dashStaffCards" class="dash-people-grid"></div></div>
         <div class="dash-mid-grid">
           <div class="dash-box">
             <div class="dash-box-head">
@@ -2090,6 +2088,9 @@
             </div>
           </div>
         </div>
+
+        <div class="dash-people"><div class="dash-people-head"><div><strong>🎓 Student Profiles</strong><div style="font-size:11px;color:var(--muted);">Quick view · ${stuCount} students</div></div><input id="dashStuSearch" class="people-search" placeholder="Search students..." oninput="paintDashPeople()"/><button class="btn btn-light" onclick="switchTab('students')">View all</button></div><div id="dashStuCards" class="dash-people-grid"></div></div>
+        <div class="dash-people"><div class="dash-people-head"><div><strong>👥 Staff Profiles</strong><div style="font-size:11px;color:var(--muted);">Quick view · ${empCount} staff</div></div><input id="dashStaffSearch" class="people-search" placeholder="Search staff..." oninput="paintDashPeople()"/><button class="btn btn-light" onclick="switchTab('staffDetails')">View all</button></div><div id="dashStaffCards" class="dash-people-grid"></div></div>
       `;
 
       initDtwWidget();
